@@ -13,13 +13,19 @@ export function App() {
     appInfo,
     tello,
     joystick,
+    networkInterfaces,
     logs,
+    setTelloMode,
     connectTello,
     disconnectTello,
-    sendCommand
+    sendCommand,
+    refreshNetworkInterfaces,
+    selectNetworkInterface
   } = useElectrello()
 
   const isConnected = tello?.status === 'connected'
+  const isConnecting = tello?.status === 'connecting'
+  const telloMode = tello?.mode ?? 'live'
 
   const gamepad = useGamepad({
     telloConnected: isConnected,
@@ -80,7 +86,8 @@ export function App() {
 
         <div className="header-badges">
           <span className={`badge badge--${tello?.status ?? 'disconnected'}`}>
-            Tello: {tello?.status ?? 'loading'}
+            Tello{telloMode === 'simulation' ? ' (SIM)' : ''}:{' '}
+            {tello?.status ?? 'loading'}
           </span>
           <span
             className={`badge ${controllerConnected ? 'badge--connected' : 'badge--disconnected'}`}
@@ -99,11 +106,40 @@ export function App() {
       {activeTab === 'dashboard' ? (
         <main className="dashboard-grid">
           <section className="card">
-            <h2>Tello Connection</h2>
+            <div className="card-header-row">
+              <h2>Tello Connection</h2>
+              <div
+                className="mode-toggle"
+                role="group"
+                aria-label="Tello connection mode"
+              >
+                <button
+                  type="button"
+                  className={`mode-toggle__btn ${telloMode === 'live' ? 'mode-toggle__btn--active' : ''}`}
+                  disabled={isConnected || isConnecting}
+                  onClick={() => void setTelloMode('live')}
+                >
+                  Live
+                </button>
+                <button
+                  type="button"
+                  className={`mode-toggle__btn ${telloMode === 'simulation' ? 'mode-toggle__btn--active mode-toggle__btn--sim' : ''}`}
+                  disabled={isConnected || isConnecting}
+                  onClick={() => void setTelloMode('simulation')}
+                >
+                  Simulation
+                </button>
+              </div>
+            </div>
+
             <dl className="kv-list">
               <div>
-                <dt>Host</dt>
-                <dd>{tello?.host ?? '192.168.10.1'}</dd>
+                <dt>Target</dt>
+                <dd>
+                  {telloMode === 'simulation'
+                    ? 'Virtual Tello (10 Hz)'
+                    : (tello?.host ?? '192.168.10.1')}
+                </dd>
               </div>
               <div>
                 <dt>Command / State Ports</dt>
@@ -115,6 +151,69 @@ export function App() {
               </div>
             </dl>
 
+            <div className="nic-selector">
+              <div className="nic-selector__header">
+                <label className="field-label" htmlFor="tello-nic-select">
+                  Network Adapter
+                </label>
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  disabled={telloMode === 'simulation'}
+                  onClick={() => void refreshNetworkInterfaces()}
+                >
+                  Refresh
+                </button>
+              </div>
+              <select
+                id="tello-nic-select"
+                className="select-input"
+                disabled={isConnected || isConnecting || telloMode === 'simulation'}
+                title={
+                  telloMode === 'simulation'
+                    ? 'Simulation mode does not use a physical network adapter'
+                    : isConnected || isConnecting
+                      ? 'Disconnect before changing the network adapter'
+                      : 'Choose which network interface binds to Tello UDP sockets'
+                }
+                value={tello?.localAddress ?? ''}
+                onChange={(e) => {
+                  const address = e.target.value
+                  if (address === '') {
+                    void selectNetworkInterface(null, null)
+                    return
+                  }
+                  const match = networkInterfaces.find(
+                    (nic) => nic.address === address
+                  )
+                  void selectNetworkInterface(address, match?.name ?? null)
+                }}
+              >
+                <option value="">Auto (OS default routing)</option>
+                {networkInterfaces.map((nic) => (
+                  <option key={`${nic.name}-${nic.address}`} value={nic.address}>
+                    {nic.name} — {nic.address}
+                    {nic.isTelloSubnet ? ' (Tello subnet)' : ''}
+                  </option>
+                ))}
+                {tello?.localAddress &&
+                  !networkInterfaces.some(
+                    (nic) => nic.address === tello.localAddress
+                  ) && (
+                    <option value={tello.localAddress}>
+                      {tello.interfaceName ?? 'Selected'} — {tello.localAddress}{' '}
+                      (offline)
+                    </option>
+                  )}
+              </select>
+            </div>
+
+            {tello?.lastError && (
+              <div className="alert-error" role="alert">
+                {tello.lastError}
+              </div>
+            )}
+
             <div className="button-row">
               {isConnected ? (
                 <button
@@ -122,15 +221,20 @@ export function App() {
                   className="btn btn--secondary"
                   onClick={() => void disconnectTello()}
                 >
-                  Disconnect
+                  {telloMode === 'simulation' ? 'Stop Simulation' : 'Disconnect'}
                 </button>
               ) : (
                 <button
                   type="button"
                   className="btn btn--primary"
+                  disabled={isConnecting}
                   onClick={() => void connectTello()}
                 >
-                  Connect (Stub)
+                  {isConnecting
+                    ? 'Connecting...'
+                    : telloMode === 'simulation'
+                      ? 'Start Simulation'
+                      : 'Connect'}
                 </button>
               )}
             </div>
@@ -255,8 +359,8 @@ export function App() {
             <h2>Activity Log</h2>
             {logs.length === 0 ? (
               <p className="muted">
-                No events yet. Click &ldquo;Connect (Stub)&rdquo; or select a
-                controller to test the IPC pipeline.
+                No events yet. Connect in Live mode or switch to Simulation mode
+                to test flight commands and telemetry.
               </p>
             ) : (
               <ul className="log-list">
@@ -279,6 +383,7 @@ export function App() {
             tello={tello}
             liveAxes={liveAxes}
             slowModeActive={gamepad.slowModeActive}
+            onSetMode={(mode) => void setTelloMode(mode)}
             onConnect={() => void connectTello()}
             onDisconnect={() => void disconnectTello()}
             onSendCommand={(cmd) => void sendCommand(cmd)}

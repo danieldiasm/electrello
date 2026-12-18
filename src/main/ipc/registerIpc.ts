@@ -6,9 +6,11 @@ import type {
   LogEntry,
   RcControlInput,
   TelloCommand,
+  TelloMode,
   TelloState
 } from '@shared/types'
 import { JoystickService } from '../services/joystickService'
+import { listNetworkInterfaces } from '../services/networkService'
 import { TelloService } from '../services/telloService'
 
 let logSequence = 0
@@ -51,7 +53,20 @@ export function registerIpcHandlers({
     node: process.versions.node
   }))
 
+  ipcMain.handle(IPC_CHANNELS.NETWORK_LIST_INTERFACES, () =>
+    listNetworkInterfaces()
+  )
+
   ipcMain.handle(IPC_CHANNELS.TELLO_GET_STATE, () => telloService.getState())
+  ipcMain.handle(
+    IPC_CHANNELS.TELLO_SET_MODE,
+    (_event, mode: TelloMode) => telloService.setMode(mode)
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.TELLO_SET_INTERFACE,
+    (_event, localAddress: string | null, interfaceName?: string | null) =>
+      telloService.setInterface(localAddress, interfaceName ?? null)
+  )
   ipcMain.handle(IPC_CHANNELS.TELLO_CONNECT, () => telloService.connect())
   ipcMain.handle(IPC_CHANNELS.TELLO_DISCONNECT, () => telloService.disconnect())
   ipcMain.handle(
@@ -77,6 +92,9 @@ export function registerIpcHandlers({
   const onTelloLog = (message: string): void => {
     broadcast(IPC_CHANNELS.LOG_ENTRY, createLogEntry('tello', message))
   }
+  const onTelloVideoFrame = (frame: Uint8Array): void => {
+    broadcast(IPC_CHANNELS.TELLO_VIDEO_FRAME, frame)
+  }
   const onJoystickState = (state: JoystickState): void => {
     broadcast(IPC_CHANNELS.JOYSTICK_STATE_CHANGED, state)
   }
@@ -86,17 +104,22 @@ export function registerIpcHandlers({
 
   telloService.on('state-changed', onTelloState)
   telloService.on('log', onTelloLog)
+  telloService.on('video-frame', onTelloVideoFrame)
   joystickService.on('state-changed', onJoystickState)
   joystickService.on('log', onJoystickLog)
 
   return () => {
     telloService.off('state-changed', onTelloState)
     telloService.off('log', onTelloLog)
+    telloService.off('video-frame', onTelloVideoFrame)
     joystickService.off('state-changed', onJoystickState)
     joystickService.off('log', onJoystickLog)
 
     ipcMain.removeHandler(IPC_CHANNELS.APP_INFO)
+    ipcMain.removeHandler(IPC_CHANNELS.NETWORK_LIST_INTERFACES)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_GET_STATE)
+    ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_MODE)
+    ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_INTERFACE)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_CONNECT)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_DISCONNECT)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_SEND_COMMAND)

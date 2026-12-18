@@ -1,5 +1,7 @@
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
 
+export type TelloMode = 'live' | 'simulation'
+
 export interface TelloTelemetry {
   battery: number | null
   heightCm: number | null
@@ -10,13 +12,28 @@ export interface TelloTelemetry {
   yaw: number
 }
 
+export interface NetworkInterfaceOption {
+  name: string
+  address: string
+  netmask: string
+  cidr: string | null
+  mac: string
+  isTelloSubnet: boolean
+}
+
 export interface TelloState {
+  mode: TelloMode
   status: ConnectionStatus
   host: string
   commandPort: number
   statePort: number
   videoPort: number
+  localAddress: string | null
+  interfaceName: string | null
   streaming: boolean
+  videoPacketsPerSec: number
+  videoFps: number
+  inAir: boolean
   telemetry: TelloTelemetry
   lastError: string | null
 }

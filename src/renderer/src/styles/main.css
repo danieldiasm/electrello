@@ -210,6 +210,24 @@ body,
   font-size: 0.9rem;
 }
 
+.nic-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nic-selector__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nic-selector .select-input {
+  min-width: 0;
+  width: 100%;
+}
+
 .button-row {
   display: flex;
   flex-wrap: wrap;
@@ -905,6 +923,7 @@ body,
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: contain;
   display: block;
 }
 
@@ -1117,4 +1136,60 @@ body,
   .cockpit-rc-mini {
     margin-left: 0;
   }
+}
+
+/* Live / Simulation Mode Toggle & Connection Error Alert */
+.mode-toggle {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.mode-toggle--cockpit {
+  background: rgba(13, 22, 24, 0.7);
+  border-color: #090e10;
+}
+
+.mode-toggle__btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
+}
+
+.mode-toggle__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mode-toggle__btn--active {
+  background: rgba(56, 189, 248, 0.18);
+  color: var(--accent);
+}
+
+.mode-toggle__btn--sim {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+}
+
+.alert-error {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  background: rgba(127, 29, 29, 0.55);
+  border: 1px solid rgba(239, 68, 68, 0.65);
+  color: #fecaca;
 }

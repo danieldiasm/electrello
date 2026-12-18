@@ -5,6 +5,7 @@ import type {
   LogEntry,
   RcControlInput,
   TelloCommand,
+  TelloMode,
   TelloState
 } from '@shared/types'
 
@@ -12,8 +13,20 @@ const api: ElectrelloApi = {
   app: {
     getInfo: () => ipcRenderer.invoke(IPC_CHANNELS.APP_INFO)
   },
+  network: {
+    listInterfaces: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.NETWORK_LIST_INTERFACES)
+  },
   tello: {
     getState: () => ipcRenderer.invoke(IPC_CHANNELS.TELLO_GET_STATE),
+    setMode: (mode: TelloMode) =>
+      ipcRenderer.invoke(IPC_CHANNELS.TELLO_SET_MODE, mode),
+    setInterface: (localAddress: string | null, interfaceName?: string | null) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.TELLO_SET_INTERFACE,
+        localAddress,
+        interfaceName ?? null
+      ),
     connect: () => ipcRenderer.invoke(IPC_CHANNELS.TELLO_CONNECT),
     disconnect: () => ipcRenderer.invoke(IPC_CHANNELS.TELLO_DISCONNECT),
     sendCommand: (command: TelloCommand) =>
@@ -27,6 +40,18 @@ const api: ElectrelloApi = {
       ipcRenderer.on(IPC_CHANNELS.TELLO_STATE_CHANGED, handler)
       return () => {
         ipcRenderer.removeListener(IPC_CHANNELS.TELLO_STATE_CHANGED, handler)
+      }
+    },
+    onVideoFrame: (listener: (jpegFrame: Uint8Array) => void) => {
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        frame: Uint8Array
+      ): void => {
+        listener(frame)
+      }
+      ipcRenderer.on(IPC_CHANNELS.TELLO_VIDEO_FRAME, handler)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.TELLO_VIDEO_FRAME, handler)
       }
     }
   },
