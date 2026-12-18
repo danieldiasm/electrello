@@ -5,12 +5,13 @@ import type {
   TelloMode,
   TelloState
 } from '@shared/types'
-import { ArtificialHorizon } from './ArtificialHorizon'
 import {
   AltimeterDial,
+  ArtificialHorizon,
   BatteryLcdGauge,
   EngineTempDial,
-  HeadingIndicator
+  HeadingIndicator,
+  SpeedModeIndicator
 } from './CockpitInstruments'
 
 interface CockpitViewProps {
@@ -411,60 +412,42 @@ export function CockpitView({
         </div>
       </section>
 
-      {/* Bottom Instrument Panel: Artificial Horizon (left) + Flight Dials & LCD Fuel Gauge (right) */}
-      <div className="cockpit-instruments-row">
-        <section className="cockpit-card cockpit-card--horizon">
-          <div className="cockpit-card__header">
-            <div>
-              <h2>Artificial Horizon</h2>
-              <span className="cockpit-sub mono">
-                {stickPreview
-                  ? 'STICK PREVIEW'
-                  : mode === 'simulation'
-                    ? 'SIMULATION IMU'
-                    : 'TELLO IMU (UDP :8890)'}
-              </span>
-            </div>
-            <button
-              type="button"
-              className={`cockpit-btn cockpit-btn--sm ${stickPreview ? 'cockpit-btn--active' : ''}`}
-              onClick={() => setStickPreview((prev) => !prev)}
-              title="Preview the attitude and heading instruments directly from your joystick"
-            >
-              {stickPreview ? 'Use IMU' : 'Stick Preview'}
-            </button>
+      {/* Unified Flight Instruments Panel: all 6 instruments equal size */}
+      <section className="cockpit-card cockpit-card--instruments">
+        <div className="cockpit-card__header">
+          <div>
+            <h2>Flight Instruments</h2>
+            <span className="cockpit-sub mono">
+              {stickPreview
+                ? 'STICK PREVIEW'
+                : mode === 'simulation'
+                  ? `SIMULATION · ${tello?.status.toUpperCase() ?? 'OFFLINE'}`
+                  : `TELLO IMU (UDP :8890) · ${tello?.status.toUpperCase() ?? 'OFFLINE'}`}
+            </span>
           </div>
+          <button
+            type="button"
+            className={`cockpit-btn cockpit-btn--sm ${stickPreview ? 'cockpit-btn--active' : ''}`}
+            onClick={() => setStickPreview((prev) => !prev)}
+            title="Preview the horizon and heading compass directly from your joystick"
+          >
+            {stickPreview ? 'Use IMU' : 'Stick Preview'}
+          </button>
+        </div>
 
-          <ArtificialHorizon
-            pitch={pitch}
-            roll={roll}
-            isPreview={stickPreview}
+        <div className="instrument-cluster">
+          <ArtificialHorizon pitch={pitch} roll={roll} />
+          <HeadingIndicator yaw={yaw} />
+          <AltimeterDial heightCm={heightCm ?? null} />
+          <EngineTempDial tempC={tempC ?? null} />
+          <BatteryLcdGauge
+            battery={battery ?? null}
+            flightTimeSec={flightTimeSec ?? null}
+            inAir={Boolean(tello?.inAir)}
           />
-        </section>
-
-        <section className="cockpit-card cockpit-card--instruments">
-          <div className="cockpit-card__header">
-            <div>
-              <h2>Flight Instruments</h2>
-              <span className="cockpit-sub mono">
-                {mode === 'simulation' ? 'SIMULATION · ' : ''}
-                {tello?.status.toUpperCase() ?? 'OFFLINE'}
-              </span>
-            </div>
-          </div>
-
-          <div className="instrument-cluster">
-            <HeadingIndicator yaw={yaw} />
-            <AltimeterDial heightCm={heightCm ?? null} />
-            <EngineTempDial tempC={tempC ?? null} />
-            <BatteryLcdGauge
-              battery={battery ?? null}
-              flightTimeSec={flightTimeSec ?? null}
-              inAir={Boolean(tello?.inAir)}
-            />
-          </div>
-        </section>
-      </div>
+          <SpeedModeIndicator slowModeActive={slowModeActive} />
+        </div>
+      </section>
     </div>
   )
 }

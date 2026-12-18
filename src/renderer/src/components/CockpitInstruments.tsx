@@ -1,5 +1,11 @@
+import type { ReactNode } from 'react'
+
 const DIAL_CENTER = 100
 const DIAL_RADIUS = 80
+const HORIZON_PX_PER_DEGREE = 1.95
+const PITCH_MARKS = [-30, -20, -10, 10, 20, 30]
+const PITCH_HALF_MARKS = [-25, -15, -5, 5, 15, 25]
+const BANK_MARKS = [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
@@ -33,10 +39,12 @@ function describeArc(
 
 function InstrumentHousing({
   children,
-  ariaLabel
+  ariaLabel,
+  withDialCircle = true
 }: {
-  children: React.ReactNode
+  children: ReactNode
   ariaLabel: string
+  withDialCircle?: boolean
 }) {
   return (
     <svg
@@ -80,16 +88,216 @@ function InstrumentHousing({
           />
         </g>
       ))}
-      <circle
-        cx={DIAL_CENTER}
-        cy={DIAL_CENTER}
-        r={DIAL_RADIUS + 4}
-        fill="#0d1215"
-        stroke="#2f3a3f"
-        strokeWidth="2"
-      />
+      {withDialCircle && (
+        <circle
+          cx={DIAL_CENTER}
+          cy={DIAL_CENTER}
+          r={DIAL_RADIUS + 4}
+          fill="#0d1215"
+          stroke="#2f3a3f"
+          strokeWidth="2"
+        />
+      )}
       {children}
     </svg>
+  )
+}
+
+/**
+ * Soviet АГБ-3 / KPP style Artificial Horizon (Attitude Indicator).
+ * Shows live Pitch and Roll in the same 200x200 housing as every other instrument.
+ */
+export function ArtificialHorizon({
+  pitch,
+  roll
+}: {
+  pitch: number
+  roll: number
+}) {
+  const clampedPitch = clamp(pitch, -45, 45)
+  const clampedRoll = clamp(roll, -90, 90)
+  const pitchOffset = clampedPitch * HORIZON_PX_PER_DEGREE
+
+  return (
+    <div className="instrument-tile">
+      <div className="instrument-tile__head">
+        <span className="instrument-tile__title">Horizon</span>
+        <span className="instrument-tile__code mono">
+          P{pitch >= 0 ? '+' : ''}
+          {Math.round(pitch)}° R{roll >= 0 ? '+' : ''}
+          {Math.round(roll)}°
+        </span>
+      </div>
+
+      <InstrumentHousing
+        ariaLabel={`Artificial horizon: pitch ${Math.round(pitch)} degrees, roll ${Math.round(roll)} degrees`}
+      >
+        <defs>
+          <clipPath id="horizon-dial-clip">
+            <circle cx={DIAL_CENTER} cy={DIAL_CENTER} r={DIAL_RADIUS} />
+          </clipPath>
+          <linearGradient id="horizon-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1e4d6b" />
+            <stop offset="100%" stopColor="#4689ad" />
+          </linearGradient>
+          <linearGradient id="horizon-ground" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#6f4826" />
+            <stop offset="100%" stopColor="#3c2411" />
+          </linearGradient>
+          <radialGradient id="horizon-vignette" cx="50%" cy="50%" r="50%">
+            <stop offset="72%" stopColor="rgba(0,0,0,0)" />
+            <stop offset="100%" stopColor="rgba(0,0,0,0.45)" />
+          </radialGradient>
+        </defs>
+
+        <g clipPath="url(#horizon-dial-clip)">
+          <g
+            transform={`rotate(${-clampedRoll} ${DIAL_CENTER} ${DIAL_CENTER}) translate(0 ${pitchOffset})`}
+          >
+            {/* Sky hemisphere */}
+            <rect
+              x={-120}
+              y={-220}
+              width={440}
+              height={DIAL_CENTER + 220}
+              fill="url(#horizon-sky)"
+            />
+            {/* Ground hemisphere */}
+            <rect
+              x={-120}
+              y={DIAL_CENTER}
+              width={440}
+              height={320}
+              fill="url(#horizon-ground)"
+            />
+            {/* Horizon line */}
+            <line
+              x1={-120}
+              y1={DIAL_CENTER}
+              x2={320}
+              y2={DIAL_CENTER}
+              stroke="#f8fafc"
+              strokeWidth="2.2"
+            />
+
+            {/* Major pitch ladder marks (+/-10, 20, 30 deg) */}
+            {PITCH_MARKS.map((deg) => {
+              const y = DIAL_CENTER - deg * HORIZON_PX_PER_DEGREE
+              const halfWidth = Math.abs(deg) === 20 ? 26 : 19
+              return (
+                <g key={deg}>
+                  <line
+                    x1={DIAL_CENTER - halfWidth}
+                    y1={y}
+                    x2={DIAL_CENTER + halfWidth}
+                    y2={y}
+                    stroke="#f1f5f9"
+                    strokeWidth="1.6"
+                  />
+                  <text
+                    x={DIAL_CENTER - halfWidth - 5}
+                    y={y + 3}
+                    textAnchor="end"
+                    fill="#f1f5f9"
+                    fontSize="8"
+                    fontFamily="ui-monospace, Consolas, monospace"
+                  >
+                    {Math.abs(deg)}
+                  </text>
+                  <text
+                    x={DIAL_CENTER + halfWidth + 5}
+                    y={y + 3}
+                    textAnchor="start"
+                    fill="#f1f5f9"
+                    fontSize="8"
+                    fontFamily="ui-monospace, Consolas, monospace"
+                  >
+                    {Math.abs(deg)}
+                  </text>
+                </g>
+              )
+            })}
+
+            {/* Half-step pitch marks (+/-5, 15, 25 deg) */}
+            {PITCH_HALF_MARKS.map((deg) => {
+              const y = DIAL_CENTER - deg * HORIZON_PX_PER_DEGREE
+              return (
+                <line
+                  key={deg}
+                  x1={DIAL_CENTER - 8}
+                  y1={y}
+                  x2={DIAL_CENTER + 8}
+                  y2={y}
+                  stroke="rgba(241,245,249,0.75)"
+                  strokeWidth="1.1"
+                />
+              )
+            })}
+          </g>
+
+          {/* Fixed top bank-angle scale */}
+          <g>
+            {BANK_MARKS.map((deg) => {
+              const isMajor =
+                deg === 0 || Math.abs(deg) === 30 || Math.abs(deg) === 60
+              const tickLen = deg === 0 ? 10 : isMajor ? 8 : 4.5
+              return (
+                <line
+                  key={deg}
+                  x1={DIAL_CENTER}
+                  y1={DIAL_CENTER - DIAL_RADIUS + 2}
+                  x2={DIAL_CENTER}
+                  y2={DIAL_CENTER - DIAL_RADIUS + 2 + tickLen}
+                  stroke={deg === 0 ? '#facc15' : '#e2e8f0'}
+                  strokeWidth={isMajor ? 1.8 : 1.2}
+                  transform={`rotate(${deg} ${DIAL_CENTER} ${DIAL_CENTER})`}
+                />
+              )
+            })}
+          </g>
+
+          {/* Rotating roll pointer triangle */}
+          <polygon
+            points={`${DIAL_CENTER},${DIAL_CENTER - DIAL_RADIUS + 12} ${DIAL_CENTER - 4.5},${DIAL_CENTER - DIAL_RADIUS + 20} ${DIAL_CENTER + 4.5},${DIAL_CENTER - DIAL_RADIUS + 20}`}
+            fill="#facc15"
+            transform={`rotate(${-clampedRoll} ${DIAL_CENTER} ${DIAL_CENTER})`}
+          />
+
+          {/* Subtle glass vignette */}
+          <circle
+            cx={DIAL_CENTER}
+            cy={DIAL_CENTER}
+            r={DIAL_RADIUS}
+            fill="url(#horizon-vignette)"
+          />
+
+          {/* Fixed Soviet-style yellow aircraft reference silhouette */}
+          <g
+            stroke="#facc15"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            fill="none"
+          >
+            <line
+              x1={DIAL_CENTER - 35}
+              y1={DIAL_CENTER}
+              x2={DIAL_CENTER - 12}
+              y2={DIAL_CENTER}
+            />
+            <line
+              x1={DIAL_CENTER + 12}
+              y1={DIAL_CENTER}
+              x2={DIAL_CENTER + 35}
+              y2={DIAL_CENTER}
+            />
+            <polyline
+              points={`${DIAL_CENTER - 12},${DIAL_CENTER} ${DIAL_CENTER - 6},${DIAL_CENTER + 6} ${DIAL_CENTER},${DIAL_CENTER} ${DIAL_CENTER + 6},${DIAL_CENTER + 6} ${DIAL_CENTER + 12},${DIAL_CENTER}`}
+            />
+          </g>
+          <circle cx={DIAL_CENTER} cy={DIAL_CENTER} r="2.4" fill="#facc15" />
+        </g>
+      </InstrumentHousing>
+    </div>
   )
 }
 
@@ -124,7 +332,6 @@ export function HeadingIndicator({ yaw }: { yaw: number }) {
         </span>
       </div>
       <InstrumentHousing ariaLabel={`Heading indicator: ${heading} degrees`}>
-        {/* Rotating compass card */}
         <g transform={`rotate(${-heading} ${DIAL_CENTER} ${DIAL_CENTER})`}>
           {ticks.map((deg) => {
             const isMajor = deg % 30 === 0
@@ -184,13 +391,8 @@ export function HeadingIndicator({ yaw }: { yaw: number }) {
           })}
         </g>
 
-        {/* Fixed top lubber triangle */}
-        <polygon
-          points="100,19 94,30 106,30"
-          fill="#facc15"
-        />
+        <polygon points="100,19 94,30 106,30" fill="#facc15" />
 
-        {/* Fixed miniature top-down aircraft silhouette */}
         <g fill="#facc15" opacity="0.92">
           <rect x="98.2" y="74" width="3.6" height="44" rx="1.8" />
           <polygon points="100,88 73,103 73,107 100,98 127,107 127,103" />
@@ -203,13 +405,11 @@ export function HeadingIndicator({ yaw }: { yaw: number }) {
 
 /**
  * Soviet VD-10 style Altimeter scaled to Ryze Tello's 10 m (1000 cm) ceiling.
- * Major ticks every 1 m, minor ticks every 0.2 m, plus digital cm drum.
  */
 export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
   const MAX_METERS = 10
   const safeCm = heightCm ?? 0
   const meters = clamp(safeCm / 100, 0, MAX_METERS)
-  // Full 360° sweep starting at 12 o'clock (0 m = 0°, 10 m = 360°)
   const needleAngle = (meters / MAX_METERS) * 360
   const minorTicks = Array.from({ length: 50 }, (_, i) => i)
 
@@ -286,7 +486,6 @@ export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
           ALT · METERS
         </text>
 
-        {/* Digital cm drum window */}
         <rect
           x="66"
           y="122"
@@ -309,7 +508,6 @@ export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
           {heightCm != null ? `${heightCm} cm` : '--- cm'}
         </text>
 
-        {/* Sweeping altimeter needle */}
         <g transform={`rotate(${needleAngle} ${DIAL_CENTER} ${DIAL_CENTER})`}>
           <polygon
             points="100,26 96.5,104 100,116 103.5,104"
@@ -317,7 +515,14 @@ export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
           />
           <polygon points="100,26 98,42 102,42" fill="#facc15" />
         </g>
-        <circle cx={DIAL_CENTER} cy={DIAL_CENTER} r="7" fill="#1e293b" stroke="#f8fafc" strokeWidth="1.5" />
+        <circle
+          cx={DIAL_CENTER}
+          cy={DIAL_CENTER}
+          r="7"
+          fill="#1e293b"
+          stroke="#f8fafc"
+          strokeWidth="1.5"
+        />
       </InstrumentHousing>
     </div>
   )
@@ -352,30 +557,46 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
       <InstrumentHousing
         ariaLabel={`Core temperature: ${tempC != null ? `${tempC} degrees Celsius` : 'no data'}`}
       >
-        {/* Colored operating arcs */}
         <path
-          d={describeArc(DIAL_CENTER, DIAL_CENTER, DIAL_RADIUS - 8, tempToAngle(20), tempToAngle(70))}
+          d={describeArc(
+            DIAL_CENTER,
+            DIAL_CENTER,
+            DIAL_RADIUS - 8,
+            tempToAngle(20),
+            tempToAngle(70)
+          )}
           fill="none"
           stroke="#22c55e"
           strokeWidth="6"
           opacity="0.85"
         />
         <path
-          d={describeArc(DIAL_CENTER, DIAL_CENTER, DIAL_RADIUS - 8, tempToAngle(70), tempToAngle(85))}
+          d={describeArc(
+            DIAL_CENTER,
+            DIAL_CENTER,
+            DIAL_RADIUS - 8,
+            tempToAngle(70),
+            tempToAngle(85)
+          )}
           fill="none"
           stroke="#f59e0b"
           strokeWidth="6"
           opacity="0.9"
         />
         <path
-          d={describeArc(DIAL_CENTER, DIAL_CENTER, DIAL_RADIUS - 8, tempToAngle(85), tempToAngle(100))}
+          d={describeArc(
+            DIAL_CENTER,
+            DIAL_CENTER,
+            DIAL_RADIUS - 8,
+            tempToAngle(85),
+            tempToAngle(100)
+          )}
           fill="none"
           stroke="#ef4444"
           strokeWidth="7"
           opacity="0.95"
         />
 
-        {/* Tick marks every 10°C */}
         {Array.from({ length: 11 }, (_, i) => i * 10).map((t) => {
           const deg = tempToAngle(t)
           const isMajor = majorMarks.includes(t)
@@ -437,7 +658,6 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
           VPU TEMP °C
         </text>
 
-        {/* Overheat warning lamp */}
         <g>
           <circle
             cx={DIAL_CENTER}
@@ -460,14 +680,20 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
           </text>
         </g>
 
-        {/* Needle */}
         <g transform={`rotate(${needleAngle} ${DIAL_CENTER} ${DIAL_CENTER})`}>
           <polygon
             points="100,28 97,102 100,114 103,102"
             fill={isOverheat ? '#ef4444' : '#facc15'}
           />
         </g>
-        <circle cx={DIAL_CENTER} cy={DIAL_CENTER} r="7" fill="#1e293b" stroke="#e2e8f0" strokeWidth="1.5" />
+        <circle
+          cx={DIAL_CENTER}
+          cy={DIAL_CENTER}
+          r="7"
+          fill="#1e293b"
+          stroke="#e2e8f0"
+          strokeWidth="1.5"
+        />
       </InstrumentHousing>
     </div>
   )
@@ -534,8 +760,7 @@ export function BatteryLcdGauge({
           >
             {Array.from({ length: TOTAL_SEGMENTS }, (_, idx) => {
               const isLit = idx < litSegments
-              const segZone =
-                idx < 3 ? 'crit' : idx < 6 ? 'warn' : 'ok'
+              const segZone = idx < 3 ? 'crit' : idx < 6 ? 'warn' : 'ok'
               return (
                 <span
                   key={idx}
@@ -559,6 +784,192 @@ export function BatteryLcdGauge({
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Soviet landing-gear-style dual annunciator indicator for Normal vs Slow Speed Mode.
+ * Normal rate = glowing GREEN jewel lamp; Slow / precision rate = glowing RED jewel lamp.
+ */
+export function SpeedModeIndicator({
+  slowModeActive
+}: {
+  slowModeActive: boolean
+}) {
+  const normalLit = !slowModeActive
+  const slowLit = slowModeActive
+
+  return (
+    <div className="instrument-tile">
+      <div className="instrument-tile__head">
+        <span className="instrument-tile__title">Speed Rate</span>
+        <span
+          className={`instrument-tile__code mono ${slowLit ? 'text-danger' : ''}`}
+        >
+          {slowLit ? 'SLOW' : 'NORMAL'}
+        </span>
+      </div>
+
+      <InstrumentHousing
+        withDialCircle={false}
+        ariaLabel={`Speed mode indicator: ${slowLit ? 'Slow mode active' : 'Normal mode active'}`}
+      >
+        <defs>
+          <radialGradient id="lamp-green-on" cx="42%" cy="38%" r="58%">
+            <stop offset="0%" stopColor="#bbf7d0" />
+            <stop offset="45%" stopColor="#22c55e" />
+            <stop offset="100%" stopColor="#14532d" />
+          </radialGradient>
+          <radialGradient id="lamp-green-off" cx="45%" cy="40%" r="60%">
+            <stop offset="0%" stopColor="#1b3324" />
+            <stop offset="100%" stopColor="#0a160f" />
+          </radialGradient>
+          <radialGradient id="lamp-red-on" cx="42%" cy="38%" r="58%">
+            <stop offset="0%" stopColor="#fecaca" />
+            <stop offset="45%" stopColor="#ef4444" />
+            <stop offset="100%" stopColor="#7f1d1d" />
+          </radialGradient>
+          <radialGradient id="lamp-red-off" cx="45%" cy="40%" r="60%">
+            <stop offset="0%" stopColor="#351919" />
+            <stop offset="100%" stopColor="#170909" />
+          </radialGradient>
+          <filter id="lamp-glow-green" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <filter id="lamp-glow-red" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        {/* Inner recessed annunciator plate */}
+        <rect
+          x="28"
+          y="26"
+          width="144"
+          height="148"
+          rx="12"
+          fill="#0c1114"
+          stroke="#2a353a"
+          strokeWidth="1.6"
+        />
+
+        {/* Divider line between Normal & Slow lamps */}
+        <line
+          x1="40"
+          y1="100"
+          x2="160"
+          y2="100"
+          stroke="#232e33"
+          strokeWidth="1.5"
+        />
+
+        {/* Top Jewel Lamp: NORMAL (GREEN) */}
+        <g>
+          {/* Metallic lamp collar */}
+          <circle
+            cx="72"
+            cy="64"
+            r="22"
+            fill="#1f282d"
+            stroke="#39464d"
+            strokeWidth="2"
+          />
+          <circle
+            cx="72"
+            cy="64"
+            r="17"
+            fill={normalLit ? 'url(#lamp-green-on)' : 'url(#lamp-green-off)'}
+            filter={normalLit ? 'url(#lamp-glow-green)' : undefined}
+          />
+          {/* Specular glass reflection */}
+          <ellipse
+            cx="66"
+            cy="57"
+            rx="5.5"
+            ry="3.2"
+            fill="rgba(255,255,255,0.28)"
+            transform="rotate(-25 66 57)"
+          />
+
+          <text
+            x="104"
+            y="60"
+            fill={normalLit ? '#86efac' : '#64748b'}
+            fontSize="12"
+            fontWeight="800"
+            fontFamily="ui-monospace, Consolas, monospace"
+          >
+            NORM
+          </text>
+          <text
+            x="104"
+            y="74"
+            fill={normalLit ? '#bbf7d0' : '#475569'}
+            fontSize="8.5"
+            fontWeight="700"
+            fontFamily="ui-monospace, Consolas, monospace"
+          >
+            FULL RATE
+          </text>
+        </g>
+
+        {/* Bottom Jewel Lamp: SLOW (RED) */}
+        <g>
+          <circle
+            cx="72"
+            cy="136"
+            r="22"
+            fill="#1f282d"
+            stroke="#39464d"
+            strokeWidth="2"
+          />
+          <circle
+            cx="72"
+            cy="136"
+            r="17"
+            fill={slowLit ? 'url(#lamp-red-on)' : 'url(#lamp-red-off)'}
+            filter={slowLit ? 'url(#lamp-glow-red)' : undefined}
+          />
+          <ellipse
+            cx="66"
+            cy="129"
+            rx="5.5"
+            ry="3.2"
+            fill="rgba(255,255,255,0.28)"
+            transform="rotate(-25 66 129)"
+          />
+
+          <text
+            x="104"
+            y="132"
+            fill={slowLit ? '#fca5a5' : '#64748b'}
+            fontSize="12"
+            fontWeight="800"
+            fontFamily="ui-monospace, Consolas, monospace"
+          >
+            SLOW
+          </text>
+          <text
+            x="104"
+            y="146"
+            fill={slowLit ? '#fecaca' : '#475569'}
+            fontSize="8.5"
+            fontWeight="700"
+            fontFamily="ui-monospace, Consolas, monospace"
+          >
+            PRECISION
+          </text>
+        </g>
+      </InstrumentHousing>
     </div>
   )
 }

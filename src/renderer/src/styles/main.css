@@ -802,13 +802,6 @@ body,
   gap: 18px;
 }
 
-.cockpit-instruments-row {
-  display: grid;
-  grid-template-columns: minmax(270px, 320px) minmax(0, 1fr);
-  gap: 18px;
-  align-items: stretch;
-}
-
 .cockpit-card {
   background: var(--soviet-teal);
   border: 2px solid var(--soviet-teal-border);
@@ -1031,75 +1024,12 @@ body,
   border: 1px solid #090e10;
 }
 
-/* Artificial Horizon instrument */
-.horizon-instrument {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-.horizon-bezel {
-  width: 100%;
-  max-width: 240px;
-}
-
-.horizon-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
-}
-
-.horizon-readouts {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.horizon-readout {
-  background: var(--soviet-panel);
-  border: 1px solid #090e10;
-  border-radius: 7px;
-  padding: 7px 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.horizon-readout__label {
-  font-size: 0.66rem;
-  letter-spacing: 0.06em;
-  color: var(--soviet-muted);
-}
-
-.horizon-readout__val {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--soviet-ink);
-}
-
-.horizon-preview-note {
-  margin: 0;
-  font-size: 0.76rem;
-  line-height: 1.4;
-  text-align: center;
-  color: #0b1b1c;
-  background: rgba(250, 204, 21, 0.25);
-  border: 1px solid rgba(11, 27, 28, 0.25);
-  border-radius: 6px;
-  padding: 6px 10px;
-}
-
-/* Flight instrument cluster (right of Artificial Horizon) */
+/* Unified 6-instrument cluster (identical 1:1 square sizing) */
 .instrument-cluster {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
   gap: 14px;
   align-items: start;
-  flex: 1;
 }
 
 .instrument-tile {
@@ -1111,6 +1041,7 @@ body,
 
 .instrument-tile__head {
   width: 100%;
+  max-width: 196px;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -1126,7 +1057,7 @@ body,
 }
 
 .instrument-tile__code {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #0f2021;
 }
@@ -1142,15 +1073,16 @@ body,
 .dial-svg {
   width: 100%;
   max-width: 196px;
+  aspect-ratio: 1 / 1;
   height: auto;
   display: block;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.32));
 }
 
-/* Digital LCD Fuel / Battery Gauge */
+/* Digital LCD Fuel / Battery Gauge (same 196x196 square footprint as dials) */
 .lcd-bezel {
   width: 100%;
-  max-width: 210px;
+  max-width: 196px;
   aspect-ratio: 1 / 1;
   background: #151b1e;
   border: 3px solid #0a0e10;
@@ -1165,7 +1097,7 @@ body,
   background: linear-gradient(180deg, #9db384 0%, #89a171 100%);
   border: 2px solid #2b352a;
   border-radius: 8px;
-  padding: 10px;
+  padding: 9px;
   color: #162216;
   display: flex;
   flex-direction: column;
@@ -1189,7 +1121,7 @@ body,
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.64rem;
+  font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -1201,7 +1133,7 @@ body,
 }
 
 .lcd-main-value {
-  font-size: 2.05rem;
+  font-size: 1.85rem;
   font-weight: 800;
   line-height: 1;
   text-align: center;
@@ -1213,7 +1145,7 @@ body,
   display: grid;
   grid-template-columns: repeat(16, minmax(0, 1fr));
   gap: 2px;
-  height: 22px;
+  height: 20px;
   padding: 3px;
   border-radius: 4px;
   border: 1.5px solid rgba(22, 34, 22, 0.45);
@@ -1240,7 +1172,7 @@ body,
 .lcd-scale {
   display: flex;
   justify-content: space-between;
-  font-size: 0.6rem;
+  font-size: 0.58rem;
   font-weight: 700;
   opacity: 0.78;
 }
@@ -1249,16 +1181,12 @@ body,
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-top: 6px;
+  padding-top: 5px;
   border-top: 1px solid rgba(22, 34, 22, 0.25);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
 }
 
 @media (max-width: 960px) {
-  .cockpit-instruments-row {
-    grid-template-columns: 1fr;
-  }
-
   .cockpit-rc-mini {
     margin-left: 0;
   }
