@@ -4,9 +4,13 @@ import ffmpegStaticPath from 'ffmpeg-static'
 
 const JPEG_SOI = Buffer.from([0xff, 0xd8])
 const JPEG_EOI = Buffer.from([0xff, 0xd9])
+const H264_AUD = Buffer.from([0x00, 0x00, 0x00, 0x01, 0x09, 0xf0])
+
+const TELLO_UDP_CHUNK_SIZE = 1460
+const MAX_FRAME_ASSEMBLY_BYTES = 256 * 1024
 const MAX_STDIN_BACKLOG_BYTES = 512 * 1024
 const MAX_STDOUT_BUFFER_BYTES = 2 * 1024 * 1024
-const MAX_PRE_SPS_PACKETS = 50
+const MAX_PRE_SPS_FRAMES = 45
 
 function resolveFfmpegPath(): string {
   if (ffmpegStaticPath) {
@@ -32,19 +36,21 @@ function findSpsOffset(packet: Buffer): number {
 }
 
 /**
- * Decodes a raw Annex-B H.264 stream (Ryze Tello UDP :11111) into discrete
- * JPEG frames using `ffmpeg-static` configured for low-latency FPV playback.
+ * Decodes Ryze Tello's raw Annex-B H.264 UDP stream (port 11111) into discrete
+ * JPEG frames using `ffmpeg-static`.
  *
- * Emits:
- *  - 'frame' (jpeg: Buffer)
- *  - 'log'   (message: string)
+ * Reassembles Tello's 1460-byte UDP datagrams into complete access units,
+ * appends an H.264 AUD delimiter to force immediate picture flush, and
+ * extracts only the newest complete JPEG frame per chunk to prevent lag.
  */
 export class H264Decoder extends EventEmitter {
   private proc: ChildProcessWithoutNullStreams | null = null
   private stdoutBuffer: Buffer = Buffer.alloc(0)
+  private frameChunks: Buffer[] = []
+  private frameBytes = 0
   private running = false
   private syncedToSps = false
-  private preSpsPackets = 0
+  private preSpsFrames = 0
   private emittedFirstFrame = false
 
   start(): void {
@@ -54,23 +60,25 @@ export class H264Decoder extends EventEmitter {
     const args = [
       '-hide_banner',
       '-loglevel',
-      'error',
+      'fatal',
       '-flags',
       'low_delay',
       '-err_detect',
       'ignore_err',
-      '-thread_type',
-      'slice',
+      '-threads',
+      '1',
       '-probesize',
-      '16384',
+      '131072',
       '-analyzeduration',
-      '0',
+      '500000',
       '-f',
       'h264',
       '-i',
       'pipe:0',
       '-fps_mode',
       'passthrough',
+      '-vf',
+      'format=yuvj420p',
       '-f',
       'mjpeg',
       '-q:v',
@@ -88,9 +96,11 @@ export class H264Decoder extends EventEmitter {
 
     this.proc = proc
     this.stdoutBuffer = Buffer.alloc(0)
+    this.frameChunks = []
+    this.frameBytes = 0
     this.running = true
     this.syncedToSps = false
-    this.preSpsPackets = 0
+    this.preSpsFrames = 0
     this.emittedFirstFrame = false
 
     proc.stdin.on('error', (err: NodeJS.ErrnoException) => {
@@ -127,38 +137,41 @@ export class H264Decoder extends EventEmitter {
     })
   }
 
+  restart(): void {
+    this.stop()
+    this.start()
+  }
+
   pushPacket(packet: Buffer): void {
-    const proc = this.proc
-    if (!this.running || !proc || !proc.stdin.writable || proc.stdin.destroyed) {
-      return
-    }
-    if (proc.stdin.writableLength > MAX_STDIN_BACKLOG_BYTES) {
-      return
-    }
+    if (!this.running || !this.proc) return
 
-    if (!this.syncedToSps) {
-      const spsOffset = findSpsOffset(packet)
-      if (spsOffset >= 0) {
-        this.syncedToSps = true
-        proc.stdin.write(spsOffset > 0 ? packet.subarray(spsOffset) : packet)
-        return
-      }
-      this.preSpsPackets += 1
-      if (this.preSpsPackets < MAX_PRE_SPS_PACKETS) {
-        return
-      }
-      this.syncedToSps = true
-    }
+    this.frameChunks.push(packet)
+    this.frameBytes += packet.length
 
-    proc.stdin.write(packet)
+    // Ryze Tello splits each H.264 frame into 1460-byte UDP packets ending
+    // with a packet shorter than 1460 bytes. Flush when frame completes or cap hits.
+    if (
+      packet.length < TELLO_UDP_CHUNK_SIZE ||
+      this.frameBytes >= MAX_FRAME_ASSEMBLY_BYTES
+    ) {
+      const completeFrame =
+        this.frameChunks.length === 1
+          ? this.frameChunks[0]
+          : Buffer.concat(this.frameChunks, this.frameBytes)
+      this.frameChunks = []
+      this.frameBytes = 0
+      this.writeFrameToFfmpeg(completeFrame)
+    }
   }
 
   stop(): void {
     this.running = false
     this.syncedToSps = false
-    this.preSpsPackets = 0
+    this.preSpsFrames = 0
     this.emittedFirstFrame = false
     this.stdoutBuffer = Buffer.alloc(0)
+    this.frameChunks = []
+    this.frameBytes = 0
 
     const proc = this.proc
     this.proc = null
@@ -190,6 +203,39 @@ export class H264Decoder extends EventEmitter {
     forceKillTimer.unref()
   }
 
+  private writeFrameToFfmpeg(frame: Buffer): void {
+    const proc = this.proc
+    if (!this.running || !proc || !proc.stdin.writable || proc.stdin.destroyed) {
+      return
+    }
+
+    const spsOffset = findSpsOffset(frame)
+
+    if (!this.syncedToSps) {
+      if (spsOffset >= 0) {
+        this.syncedToSps = true
+        const aligned = spsOffset > 0 ? frame.subarray(spsOffset) : frame
+        proc.stdin.write(Buffer.concat([aligned, H264_AUD]))
+        return
+      }
+      this.preSpsFrames += 1
+      if (this.preSpsFrames < MAX_PRE_SPS_FRAMES) {
+        return
+      }
+      this.syncedToSps = true
+    }
+
+    // If stdin is backed up, drop non-keyframe P-frames rather than buffering lag.
+    if (
+      spsOffset < 0 &&
+      proc.stdin.writableLength > MAX_STDIN_BACKLOG_BYTES
+    ) {
+      return
+    }
+
+    proc.stdin.write(Buffer.concat([frame, H264_AUD]))
+  }
+
   private handleStdoutChunk(chunk: Buffer): void {
     if (!this.running) return
 
@@ -212,14 +258,12 @@ export class H264Decoder extends EventEmitter {
     while (searchFrom < this.stdoutBuffer.length) {
       const soi = this.stdoutBuffer.indexOf(JPEG_SOI, searchFrom)
       if (soi === -1) {
-        // Retain the final byte in case 0xFF sits right on the chunk boundary.
         searchFrom = Math.max(0, this.stdoutBuffer.length - 1)
         break
       }
 
       const eoi = this.stdoutBuffer.indexOf(JPEG_EOI, soi + 2)
       if (eoi === -1) {
-        // Incomplete JPEG starting at `soi`; wait for more stdout bytes.
         searchFrom = soi
         break
       }

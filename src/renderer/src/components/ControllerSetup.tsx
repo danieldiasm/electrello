@@ -81,6 +81,11 @@ const BUTTON_METADATA: Array<{
     hint: 'Hold to scale down all stick axes'
   },
   {
+    key: 'toggleStream',
+    label: 'Start / Stop Video Feed',
+    hint: 'Press to toggle camera stream on or off'
+  },
+  {
     key: 'toggleNightMode',
     label: 'Cockpit Night Mode',
     hint: 'Press to toggle dark teal & amber backlit dials'

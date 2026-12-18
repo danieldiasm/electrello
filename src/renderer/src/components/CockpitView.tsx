@@ -29,6 +29,23 @@ interface CockpitViewProps {
   onSendCommand: (command: TelloCommand) => void
 }
 
+const VIDEO_HEIGHT_STORAGE_KEY = 'electrello.videoHeightPx.v1'
+const DEFAULT_VIDEO_HEIGHT = 300
+const MIN_VIDEO_HEIGHT = 180
+const MAX_VIDEO_HEIGHT = 540
+
+function loadVideoHeight(): number {
+  try {
+    const raw = Number(window.localStorage.getItem(VIDEO_HEIGHT_STORAGE_KEY))
+    if (!Number.isNaN(raw) && raw >= MIN_VIDEO_HEIGHT && raw <= MAX_VIDEO_HEIGHT) {
+      return raw
+    }
+  } catch {
+    // Ignore storage issues.
+  }
+  return DEFAULT_VIDEO_HEIGHT
+}
+
 export function CockpitView({
   tello,
   liveAxes,
@@ -42,12 +59,26 @@ export function CockpitView({
   onSendCommand
 }: CockpitViewProps) {
   const [stickPreview, setStickPreview] = useState(false)
+  const [videoHeightPx, setVideoHeightPx] = useState<number>(() =>
+    loadVideoHeight()
+  )
   const [hasLiveFrame, setHasLiveFrame] = useState(false)
   const [videoDimensions, setVideoDimensions] = useState<{
     width: number
     height: number
   } | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        VIDEO_HEIGHT_STORAGE_KEY,
+        String(videoHeightPx)
+      )
+    } catch {
+      // Ignore storage issues.
+    }
+  }, [videoHeightPx])
 
   const mode: TelloMode = tello?.mode ?? 'live'
   const isConnected = tello?.status === 'connected'
@@ -271,6 +302,21 @@ export function CockpitView({
           </div>
 
           <div className="button-row">
+            <label
+              className="video-size-control"
+              title="Adjust optical video feed height"
+            >
+              <span className="mono">Size {videoHeightPx}px</span>
+              <input
+                type="range"
+                min={MIN_VIDEO_HEIGHT}
+                max={MAX_VIDEO_HEIGHT}
+                step={20}
+                value={videoHeightPx}
+                onChange={(e) => setVideoHeightPx(Number(e.target.value))}
+              />
+            </label>
+
             <div
               className="mode-toggle mode-toggle--cockpit"
               role="group"
@@ -336,7 +382,10 @@ export function CockpitView({
           </div>
         )}
 
-        <div className="camera-viewport camera-viewport--wide">
+        <div
+          className="camera-viewport camera-viewport--wide"
+          style={{ height: `${videoHeightPx}px` }}
+        >
           <canvas
             ref={canvasRef}
             width={640}

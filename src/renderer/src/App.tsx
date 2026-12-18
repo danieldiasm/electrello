@@ -53,12 +53,19 @@ export function App() {
   const isConnected = tello?.status === 'connected'
   const isConnecting = tello?.status === 'connecting'
   const telloMode = tello?.mode ?? 'live'
+  const isStreaming = Boolean(tello?.streaming)
+
+  const toggleStream = useCallback(() => {
+    if (!isConnected) return
+    void sendCommand(isStreaming ? 'streamoff' : 'streamon')
+  }, [isConnected, isStreaming, sendCommand])
 
   const gamepad = useGamepad({
     telloConnected: isConnected,
     onFlightCommand: (cmd) => {
       void sendCommand(cmd)
     },
+    onToggleStream: toggleStream,
     onToggleNightMode: toggleCockpitNightMode
   })
 
@@ -79,13 +86,8 @@ export function App() {
     <div
       className={`app-shell ${activeTab === 'cockpit' ? 'app-shell--cockpit' : ''} ${activeTab === 'cockpit' && cockpitNightMode ? 'app-shell--cockpit-night' : ''}`}
     >
-      <header className="app-header">
-        <div>
-          <h1>Electrello</h1>
-          <p className="subtitle">Ryze Tello Joystick Ground Station</p>
-        </div>
-
-        <nav className="tab-bar" aria-label="Main sections">
+      <div className="floating-nav-island">
+        <nav className="tab-bar tab-bar--island" aria-label="Main sections">
           <button
             type="button"
             className={`tab-btn ${activeTab === 'dashboard' ? 'tab-btn--active' : ''}`}
@@ -111,6 +113,13 @@ export function App() {
             )}
           </button>
         </nav>
+      </div>
+
+      <header className="app-header">
+        <div>
+          <h1>Electrello</h1>
+          <p className="subtitle">Ryze Tello Joystick Ground Station</p>
+        </div>
 
         <div className="header-badges">
           <span className={`badge badge--${tello?.status ?? 'disconnected'}`}>

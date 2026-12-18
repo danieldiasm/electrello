@@ -162,6 +162,8 @@ export class TelloService extends EventEmitter {
   private videoStatsTimer: NodeJS.Timeout | null = null
   private videoPacketsInWindow = 0
   private videoFramesInWindow = 0
+  private videoStallSeconds = 0
+  private videoDrySeconds = 0
   private lastActivityMs = 0
   private lastStateEmitMs = 0
 
@@ -448,10 +450,16 @@ export class TelloService extends EventEmitter {
   private async startVideoListener(): Promise<void> {
     if (this.videoSocket) return
     const bindAddress = this.state.localAddress ?? '0.0.0.0'
-    const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true })
+    const sock = dgram.createSocket({
+      type: 'udp4',
+      reuseAddr: true,
+      recvBufferSize: 2 * 1024 * 1024
+    })
     this.videoSocket = sock
     this.videoPacketsInWindow = 0
     this.videoFramesInWindow = 0
+    this.videoStallSeconds = 0
+    this.videoDrySeconds = 0
 
     try {
       await bindUdpSocket(sock, this.state.videoPort, bindAddress)
@@ -490,11 +498,45 @@ export class TelloService extends EventEmitter {
       const fps = this.videoFramesInWindow
       this.videoPacketsInWindow = 0
       this.videoFramesInWindow = 0
+
       if (
         this.state.videoPacketsPerSec !== pktRate ||
         this.state.videoFps !== fps
       ) {
         this.setState({ videoPacketsPerSec: pktRate, videoFps: fps })
+      }
+
+      if (!this.state.streaming || this.state.mode !== 'live') {
+        this.videoStallSeconds = 0
+        this.videoDrySeconds = 0
+        return
+      }
+
+      // Watchdog 1: UDP packets arriving but decoder stalled at 0 FPS -> restart decoder.
+      if (pktRate > 5 && fps === 0) {
+        this.videoStallSeconds += 1
+        this.videoDrySeconds = 0
+        if (this.videoStallSeconds >= 2) {
+          this.videoStallSeconds = 0
+          this.emitLog(
+            `Video decoder stalled (${pktRate} pkt/s, 0 FPS) — restarting H.264 decoder...`
+          )
+          this.videoDecoder?.restart()
+        }
+      } else if (pktRate === 0) {
+        // Watchdog 2: No UDP video packets arriving -> nudge Tello with streamon.
+        this.videoStallSeconds = 0
+        this.videoDrySeconds += 1
+        if (this.videoDrySeconds >= 4) {
+          this.videoDrySeconds = 0
+          this.emitLog(
+            `No video packets on UDP :${this.state.videoPort} — re-sending streamon...`
+          )
+          this.sendRawUdp('streamon')
+        }
+      } else {
+        this.videoStallSeconds = 0
+        this.videoDrySeconds = 0
       }
     }, 1000)
   }
@@ -513,6 +555,8 @@ export class TelloService extends EventEmitter {
     this.videoSocket = null
     this.videoPacketsInWindow = 0
     this.videoFramesInWindow = 0
+    this.videoStallSeconds = 0
+    this.videoDrySeconds = 0
   }
 
   private startKeepalive(): void {
@@ -581,6 +625,11 @@ export class TelloService extends EventEmitter {
 
     this.emitLog(`Sending command: ${command}`)
     try {
+      // Pre-warm UDP :11111 + ffmpeg BEFORE sending streamon so we never miss the first SPS/IDR.
+      if (command === 'streamon') {
+        await this.startVideoListener()
+      }
+
       const reply = await this.sendUdpCommandWithResponse(
         command,
         COMMAND_TIMEOUT_MS
@@ -588,8 +637,9 @@ export class TelloService extends EventEmitter {
       const ok = reply.toLowerCase() === 'ok'
 
       if (ok && command === 'streamon') {
-        await this.startVideoListener()
         this.setState({ streaming: true, videoPacketsPerSec: 0, videoFps: 0 })
+      } else if (!ok && command === 'streamon') {
+        this.stopVideoListener()
       } else if (ok && command === 'streamoff') {
         this.stopVideoListener()
         this.setState({ streaming: false, videoPacketsPerSec: 0, videoFps: 0 })
@@ -603,6 +653,9 @@ export class TelloService extends EventEmitter {
       this.emitLog(message)
       return { ok, message }
     } catch (err) {
+      if (command === 'streamon') {
+        this.stopVideoListener()
+      }
       const message = err instanceof Error ? err.message : String(err)
       this.emitLog(`Command "${command}" failed: ${message}`)
       return { ok: false, message }

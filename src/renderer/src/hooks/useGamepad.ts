@@ -31,6 +31,7 @@ export interface RawButtonSnapshot {
 interface UseGamepadOptions {
   telloConnected: boolean
   onFlightCommand?: (command: TelloCommand) => void
+  onToggleStream?: () => void
   onToggleNightMode?: () => void
 }
 
@@ -77,6 +78,7 @@ function devicesEqual(
 export function useGamepad({
   telloConnected,
   onFlightCommand,
+  onToggleStream,
   onToggleNightMode
 }: UseGamepadOptions) {
   const [config, setConfig] = useState<ControllerConfig>(() =>
@@ -104,6 +106,9 @@ export function useGamepad({
 
   const onFlightCommandRef = useRef(onFlightCommand)
   onFlightCommandRef.current = onFlightCommand
+
+  const onToggleStreamRef = useRef(onToggleStream)
+  onToggleStreamRef.current = onToggleStream
 
   const onToggleNightModeRef = useRef(onToggleNightMode)
   onToggleNightModeRef.current = onToggleNightMode
@@ -360,6 +365,10 @@ export function useGamepad({
           if (idx !== null && pressedFlags[idx] && !prevButtons[idx]) {
             onFlightCommandRef.current?.(cmd)
           }
+        }
+        const streamIdx = cfgButtons.toggleStream
+        if (streamIdx !== null && pressedFlags[streamIdx] && !prevButtons[streamIdx]) {
+          onToggleStreamRef.current?.()
         }
         const nightIdx = cfgButtons.toggleNightMode
         if (nightIdx !== null && pressedFlags[nightIdx] && !prevButtons[nightIdx]) {
