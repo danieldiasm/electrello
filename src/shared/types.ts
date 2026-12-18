@@ -12,6 +12,8 @@ export interface TelloTelemetry {
   pitch: number
   roll: number
   yaw: number
+  /** Total acceleration magnitude in G (from Tello agx/agy/agz); ~1.0g normal, >=2.5g impact. */
+  accelG: number | null
 }
 
 export interface NetworkInterfaceOption {
@@ -145,4 +147,38 @@ export interface LogEntry {
   timestamp: string
   source: 'system' | 'tello' | 'joystick'
   message: string
+}
+
+export type AudioCueKey =
+  | 'lowBattery'
+  | 'highTemp'
+  | 'excessiveTilt'
+  | 'crashDetected'
+  | 'recordToggle'
+  | 'photoCapture'
+
+export interface AudioCueConfig {
+  enabled: boolean
+  /** Custom absolute audio file path on disk, or null to use the bundled aviation sound. */
+  filePath: string | null
+}
+
+export interface AudioThresholds {
+  lowBatteryPct: number
+  highTempC: number
+  maxTiltDeg: number
+  crashAccelG: number
+}
+
+export interface AudioCustomizationConfig {
+  masterVolume: number
+  cues: Record<AudioCueKey, AudioCueConfig>
+  thresholds: AudioThresholds
+}
+
+export interface AudioFilePayload {
+  ok: boolean
+  data?: Uint8Array
+  mimeType?: string
+  error?: string
 }

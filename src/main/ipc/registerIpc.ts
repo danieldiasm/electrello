@@ -1,7 +1,10 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { promises as fs } from 'fs'
+import { extname } from 'path'
 import { IPC_CHANNELS } from '@shared/ipc'
 import type {
   AppInfo,
+  AudioFilePayload,
   JoystickState,
   LogEntry,
   RcControlInput,
@@ -37,6 +40,28 @@ function broadcast(channel: string, payload: unknown): void {
   }
 }
 
+const MAX_AUDIO_FILE_BYTES = 20 * 1024 * 1024
+
+function audioMimeFromPath(filePath: string): string {
+  switch (extname(filePath).toLowerCase()) {
+    case '.wav':
+      return 'audio/wav'
+    case '.mp3':
+      return 'audio/mpeg'
+    case '.ogg':
+      return 'audio/ogg'
+    case '.m4a':
+    case '.aac':
+      return 'audio/mp4'
+    case '.flac':
+      return 'audio/flac'
+    case '.webm':
+      return 'audio/webm'
+    default:
+      return 'application/octet-stream'
+  }
+}
+
 export interface IpcContext {
   telloService: TelloService
   joystickService: JoystickService
@@ -53,6 +78,58 @@ export function registerIpcHandlers({
     chrome: process.versions.chrome,
     node: process.versions.node
   }))
+
+  ipcMain.handle(IPC_CHANNELS.AUDIO_PICK_FILE, async (): Promise<string | null> => {
+    const win = BrowserWindow.getFocusedWindow()
+    const options: Electron.OpenDialogOptions = {
+      title: 'Select Cockpit Audio Alert File',
+      properties: ['openFile'],
+      filters: [
+        {
+          name: 'Audio Files',
+          extensions: ['wav', 'mp3', 'ogg', 'm4a', 'flac', 'aac', 'webm']
+        },
+        { name: 'All Files', extensions: ['*'] }
+      ]
+    }
+    const result = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options)
+
+    if (result.canceled || result.filePaths.length === 0) {
+      return null
+    }
+    return result.filePaths[0]
+  })
+
+  ipcMain.handle(
+    IPC_CHANNELS.AUDIO_READ_FILE,
+    async (_event, filePath: string): Promise<AudioFilePayload> => {
+      if (!filePath || typeof filePath !== 'string') {
+        return { ok: false, error: 'Invalid audio file path.' }
+      }
+      try {
+        const stat = await fs.stat(filePath)
+        if (!stat.isFile()) {
+          return { ok: false, error: 'Path is not a file.' }
+        }
+        if (stat.size > MAX_AUDIO_FILE_BYTES) {
+          return { ok: false, error: 'Audio file exceeds 20 MB limit.' }
+        }
+        const buf = await fs.readFile(filePath)
+        return {
+          ok: true,
+          data: new Uint8Array(buf),
+          mimeType: audioMimeFromPath(filePath)
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err)
+        }
+      }
+    }
+  )
 
   ipcMain.handle(IPC_CHANNELS.NETWORK_LIST_INTERFACES, () =>
     listNetworkInterfaces()
@@ -133,6 +210,8 @@ export function registerIpcHandlers({
     joystickService.off('log', onJoystickLog)
 
     ipcMain.removeHandler(IPC_CHANNELS.APP_INFO)
+    ipcMain.removeHandler(IPC_CHANNELS.AUDIO_PICK_FILE)
+    ipcMain.removeHandler(IPC_CHANNELS.AUDIO_READ_FILE)
     ipcMain.removeHandler(IPC_CHANNELS.NETWORK_LIST_INTERFACES)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_GET_STATE)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_MODE)

@@ -14,6 +14,11 @@ const api: ElectrelloApi = {
   app: {
     getInfo: () => ipcRenderer.invoke(IPC_CHANNELS.APP_INFO)
   },
+  audio: {
+    pickFile: () => ipcRenderer.invoke(IPC_CHANNELS.AUDIO_PICK_FILE),
+    readFile: (filePath: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.AUDIO_READ_FILE, filePath)
+  },
   network: {
     listInterfaces: () =>
       ipcRenderer.invoke(IPC_CHANNELS.NETWORK_LIST_INTERFACES)

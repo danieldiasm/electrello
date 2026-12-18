@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CockpitView } from './components/CockpitView'
 import { ControllerSetup } from './components/ControllerSetup'
+import { CustomizationsView } from './components/CustomizationsView'
+import { FlightDashboardMpd } from './components/FlightDashboardMpd'
+import { useAudioAlerts } from './hooks/useAudioAlerts'
 import { useElectrello } from './hooks/useElectrello'
 import { useGamepad } from './hooks/useGamepad'
 
-type ActiveTab = 'dashboard' | 'cockpit' | 'controller'
+type ActiveTab = 'dashboard' | 'cockpit' | 'controller' | 'customizations'
 const NIGHT_MODE_STORAGE_KEY = 'electrello.cockpitNightMode.v1'
 
 function loadNightMode(): boolean {
@@ -81,10 +84,11 @@ export function App() {
   }, [])
 
   const isConnected = tello?.status === 'connected'
-  const isConnecting = tello?.status === 'connecting'
   const telloMode = tello?.mode ?? 'live'
   const isStreaming = Boolean(tello?.streaming)
   const isRecording = Boolean(tello?.recording)
+
+  const audioAlerts = useAudioAlerts(tello)
 
   const toggleStream = useCallback(() => {
     if (!isConnected) return
@@ -96,8 +100,18 @@ export function App() {
     const result = isRecording
       ? await stopRecording()
       : await startRecording()
+    if (result.ok) {
+      audioAlerts.playRecordToggle()
+    }
     showMediaNotice(result.message)
-  }, [isConnected, isRecording, startRecording, stopRecording, showMediaNotice])
+  }, [
+    isConnected,
+    isRecording,
+    startRecording,
+    stopRecording,
+    showMediaNotice,
+    audioAlerts
+  ])
 
   const handleTakePhoto = useCallback(async () => {
     if (!isConnected || !isStreaming) {
@@ -112,9 +126,17 @@ export function App() {
     const result = await takePhoto(fallback)
     if (result.ok) {
       setPhotoFlashSeq((n) => n + 1)
+      audioAlerts.playPhotoCapture()
     }
     showMediaNotice(result.message)
-  }, [isConnected, isStreaming, telloMode, takePhoto, showMediaNotice])
+  }, [
+    isConnected,
+    isStreaming,
+    telloMode,
+    takePhoto,
+    showMediaNotice,
+    audioAlerts
+  ])
 
   const registerSimSnapshotGetter = useCallback(
     (getter: (() => Promise<Uint8Array | null>) | null) => {
@@ -148,11 +170,13 @@ export function App() {
       })
 
   const useAvionicsTheme =
-    activeTab === 'cockpit' || activeTab === 'controller'
+    activeTab === 'cockpit' ||
+    activeTab === 'controller' ||
+    activeTab === 'customizations'
 
   return (
     <div
-      className={`app-shell ${useAvionicsTheme ? 'app-shell--cockpit' : ''} ${useAvionicsTheme && cockpitNightMode ? 'app-shell--cockpit-night' : ''}`}
+      className={`app-shell ${activeTab === 'dashboard' ? 'app-shell--mpd' : ''} ${useAvionicsTheme ? 'app-shell--cockpit' : ''} ${cockpitNightMode ? (useAvionicsTheme ? 'app-shell--cockpit-night' : 'app-shell--mpd-night') : ''}`}
     >
       <div className="floating-nav-island">
         <nav className="tab-bar tab-bar--island" aria-label="Main sections">
@@ -179,6 +203,13 @@ export function App() {
             {gamepad.devices.length > 0 && (
               <span className="tab-count">{gamepad.devices.length}</span>
             )}
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'customizations' ? 'tab-btn--active' : ''}`}
+            onClick={() => setActiveTab('customizations')}
+          >
+            Customizations
           </button>
         </nav>
       </div>
@@ -209,278 +240,30 @@ export function App() {
       </header>
 
       {activeTab === 'dashboard' ? (
-        <main className="dashboard-grid">
-          <section className="card">
-            <div className="card-header-row">
-              <h2>Tello Connection</h2>
-              <div
-                className="mode-toggle"
-                role="group"
-                aria-label="Tello connection mode"
-              >
-                <button
-                  type="button"
-                  className={`mode-toggle__btn ${telloMode === 'live' ? 'mode-toggle__btn--active' : ''}`}
-                  disabled={isConnected || isConnecting}
-                  onClick={() => void setTelloMode('live')}
-                >
-                  Live
-                </button>
-                <button
-                  type="button"
-                  className={`mode-toggle__btn ${telloMode === 'simulation' ? 'mode-toggle__btn--active mode-toggle__btn--sim' : ''}`}
-                  disabled={isConnected || isConnecting}
-                  onClick={() => void setTelloMode('simulation')}
-                >
-                  Simulation
-                </button>
-              </div>
-            </div>
-
-            <dl className="kv-list">
-              <div>
-                <dt>Target</dt>
-                <dd>
-                  {telloMode === 'simulation'
-                    ? 'Virtual Tello (10 Hz)'
-                    : (tello?.host ?? '192.168.10.1')}
-                </dd>
-              </div>
-              <div>
-                <dt>Command / State Ports</dt>
-                <dd>
-                  {tello
-                    ? `${tello.commandPort} / ${tello.statePort}`
-                    : '8889 / 8890'}
-                </dd>
-              </div>
-            </dl>
-
-            <div className="nic-selector">
-              <div className="nic-selector__header">
-                <label className="field-label" htmlFor="tello-nic-select">
-                  Network Adapter
-                </label>
-                <button
-                  type="button"
-                  className="btn btn--sm"
-                  disabled={telloMode === 'simulation'}
-                  onClick={() => void refreshNetworkInterfaces()}
-                >
-                  Refresh
-                </button>
-              </div>
-              <select
-                id="tello-nic-select"
-                className="select-input"
-                disabled={isConnected || isConnecting || telloMode === 'simulation'}
-                title={
-                  telloMode === 'simulation'
-                    ? 'Simulation mode does not use a physical network adapter'
-                    : isConnected || isConnecting
-                      ? 'Disconnect before changing the network adapter'
-                      : 'Choose which network interface binds to Tello UDP sockets'
-                }
-                value={tello?.localAddress ?? ''}
-                onChange={(e) => {
-                  const address = e.target.value
-                  if (address === '') {
-                    void selectNetworkInterface(null, null)
-                    return
-                  }
-                  const match = networkInterfaces.find(
-                    (nic) => nic.address === address
-                  )
-                  void selectNetworkInterface(address, match?.name ?? null)
-                }}
-              >
-                <option value="">Auto (OS default routing)</option>
-                {networkInterfaces.map((nic) => (
-                  <option key={`${nic.name}-${nic.address}`} value={nic.address}>
-                    {nic.name} — {nic.address}
-                    {nic.isTelloSubnet ? ' (Tello subnet)' : ''}
-                  </option>
-                ))}
-                {tello?.localAddress &&
-                  !networkInterfaces.some(
-                    (nic) => nic.address === tello.localAddress
-                  ) && (
-                    <option value={tello.localAddress}>
-                      {tello.interfaceName ?? 'Selected'} — {tello.localAddress}{' '}
-                      (offline)
-                    </option>
-                  )}
-              </select>
-            </div>
-
-            {tello?.lastError && (
-              <div className="alert-error" role="alert">
-                {tello.lastError}
-              </div>
-            )}
-
-            <div className="button-row">
-              {isConnected ? (
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  onClick={() => void disconnectTello()}
-                >
-                  {telloMode === 'simulation' ? 'Stop Simulation' : 'Disconnect'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  disabled={isConnecting}
-                  onClick={() => void connectTello()}
-                >
-                  {isConnecting
-                    ? 'Connecting...'
-                    : telloMode === 'simulation'
-                      ? 'Start Simulation'
-                      : 'Connect'}
-                </button>
-              )}
-            </div>
-
-            <h3>Flight Commands</h3>
-            <div className="button-row">
-              <button
-                type="button"
-                className="btn"
-                disabled={!isConnected}
-                onClick={() => void sendCommand('takeoff')}
-              >
-                Takeoff
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={!isConnected}
-                onClick={() => void sendCommand('land')}
-              >
-                Land
-              </button>
-              <button
-                type="button"
-                className="btn btn--danger"
-                disabled={!isConnected}
-                onClick={() => void sendCommand('emergency')}
-              >
-                Emergency Stop
-              </button>
-            </div>
-          </section>
-
-          <section className="card">
-            <h2>Telemetry</h2>
-            <div className="metric-grid">
-              <div className="metric">
-                <span className="metric-label">Battery</span>
-                <span className="metric-value">
-                  {tello?.telemetry.battery != null
-                    ? `${tello.telemetry.battery}%`
-                    : '—'}
-                </span>
-              </div>
-              <div className="metric">
-                <span className="metric-label">Height</span>
-                <span className="metric-value">
-                  {tello?.telemetry.heightCm != null
-                    ? `${tello.telemetry.heightCm} cm`
-                    : '—'}
-                </span>
-              </div>
-              <div className="metric">
-                <span className="metric-label">Temperature</span>
-                <span className="metric-value">
-                  {tello?.telemetry.tempC != null
-                    ? `${tello.telemetry.tempC} °C`
-                    : '—'}
-                </span>
-              </div>
-              <div className="metric">
-                <span className="metric-label">Flight Time</span>
-                <span className="metric-value">
-                  {tello?.telemetry.flightTimeSec != null
-                    ? `${tello.telemetry.flightTimeSec} s`
-                    : '—'}
-                </span>
-              </div>
-            </div>
-          </section>
-
-          <section className="card">
-            <div className="card-header-row">
-              <h2>Joystick Input</h2>
-              <button
-                type="button"
-                className="btn btn--sm"
-                onClick={() => setActiveTab('controller')}
-              >
-                Configure
-              </button>
-            </div>
-            <p className="muted">
-              {gamepad.selectedDevice
-                ? gamepad.selectedDevice.id
-                : 'No controller selected. Open Controller Setup to pick and bind a device.'}
-            </p>
-            <div className="metric-grid">
-              <div className="metric">
-                <span className="metric-label">Left / Right</span>
-                <span className="metric-value">{liveAxes.leftRight}</span>
-              </div>
-              <div className="metric">
-                <span className="metric-label">Fwd / Back</span>
-                <span className="metric-value">{liveAxes.forwardBackward}</span>
-              </div>
-              <div className="metric">
-                <span className="metric-label">Throttle (Up/Down)</span>
-                <span className="metric-value">{liveAxes.upDown}</span>
-              </div>
-              <div className="metric">
-                <span className="metric-label">Rudder (Yaw)</span>
-                <span className="metric-value">{liveAxes.yaw}</span>
-              </div>
-            </div>
-            {(gamepad.slowModeActive || gamepad.slowRotateDirection !== 0) && (
-              <div className="status-pills">
-                {gamepad.slowModeActive && (
-                  <span className="pill pill--active">Precision Slow Mode</span>
-                )}
-                {gamepad.slowRotateDirection !== 0 && (
-                  <span className="pill pill--active">
-                    Slow Rotate{' '}
-                    {gamepad.slowRotateDirection === -1 ? 'LEFT' : 'RIGHT'}
-                  </span>
-                )}
-              </div>
-            )}
-          </section>
-
-          <section className="card card--wide">
-            <h2>Activity Log</h2>
-            {logs.length === 0 ? (
-              <p className="muted">
-                No events yet. Connect in Live mode or switch to Simulation mode
-                to test flight commands and telemetry.
-              </p>
-            ) : (
-              <ul className="log-list">
-                {logs.map((entry) => (
-                  <li key={entry.id} className="log-entry">
-                    <span className="log-time">
-                      {new Date(entry.timestamp).toLocaleTimeString()}
-                    </span>
-                    <span className="log-source">[{entry.source}]</span>
-                    <span>{entry.message}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+        <main className="mpd-main">
+          <FlightDashboardMpd
+            tello={tello}
+            networkInterfaces={networkInterfaces}
+            controllerName={
+              gamepad.selectedDevice?.id ?? joystick?.name ?? null
+            }
+            liveAxes={liveAxes}
+            slowModeActive={gamepad.slowModeActive}
+            slowRotateDirection={gamepad.slowRotateDirection}
+            logs={logs}
+            nightMode={cockpitNightMode}
+            onToggleNightMode={toggleCockpitNightMode}
+            onSetMode={(mode) => void setTelloMode(mode)}
+            onRefreshNetworkInterfaces={() => void refreshNetworkInterfaces()}
+            onSelectNetworkInterface={(address, name) =>
+              void selectNetworkInterface(address, name)
+            }
+            onConnect={() => void connectTello()}
+            onDisconnect={() => void disconnectTello()}
+            onSendCommand={(cmd) => void sendCommand(cmd)}
+            onOpenCockpit={() => setActiveTab('cockpit')}
+            onOpenControllerSetup={() => setActiveTab('controller')}
+          />
         </main>
       ) : activeTab === 'cockpit' ? (
         <main className="cockpit-main">
@@ -503,7 +286,7 @@ export function App() {
             onSendCommand={(cmd) => void sendCommand(cmd)}
           />
         </main>
-      ) : (
+      ) : activeTab === 'controller' ? (
         <main className="cockpit-main">
           <ControllerSetup
             config={gamepad.config}
@@ -527,6 +310,24 @@ export function App() {
             onStartLearnAxis={gamepad.startLearnAxis}
             onStartLearnButton={gamepad.startLearnButton}
             onCancelLearn={gamepad.cancelLearn}
+          />
+        </main>
+      ) : (
+        <main className="cockpit-main">
+          <CustomizationsView
+            config={audioAlerts.config}
+            activeLoops={audioAlerts.activeLoops}
+            crashActive={audioAlerts.crashActive}
+            previewingCue={audioAlerts.previewingCue}
+            fileErrors={audioAlerts.fileErrors}
+            nightMode={cockpitNightMode}
+            onToggleNightMode={toggleCockpitNightMode}
+            onUpdateCue={audioAlerts.updateCue}
+            onUpdateThresholds={audioAlerts.updateThresholds}
+            onSetMasterVolume={audioAlerts.setMasterVolume}
+            onPickAudioFile={(key) => void audioAlerts.pickAudioFile(key)}
+            onTestCue={(key) => void audioAlerts.testCue(key)}
+            onResetAudioConfig={audioAlerts.resetAudioConfig}
           />
         </main>
       )}

@@ -1,5 +1,6 @@
 import type {
   AppInfo,
+  AudioFilePayload,
   CommandResult,
   JoystickState,
   LogEntry,
@@ -13,6 +14,8 @@ import type {
 
 export const IPC_CHANNELS = {
   APP_INFO: 'app:info',
+  AUDIO_PICK_FILE: 'audio:pick-file',
+  AUDIO_READ_FILE: 'audio:read-file',
   NETWORK_LIST_INTERFACES: 'network:list-interfaces',
   TELLO_GET_STATE: 'tello:get-state',
   TELLO_SET_MODE: 'tello:set-mode',
@@ -38,6 +41,10 @@ export type Unsubscribe = () => void
 export interface ElectrelloApi {
   app: {
     getInfo: () => Promise<AppInfo>
+  }
+  audio: {
+    pickFile: () => Promise<string | null>
+    readFile: (filePath: string) => Promise<AudioFilePayload>
   }
   network: {
     listInterfaces: () => Promise<NetworkInterfaceOption[]>

@@ -33,7 +33,8 @@ const EMPTY_TELEMETRY: TelloTelemetry = {
   flightTimeSec: null,
   pitch: 0,
   roll: 0,
-  yaw: 0
+  yaw: 0,
+  accelG: null
 }
 
 const ZERO_RC: RcControlInput = {
@@ -92,6 +93,16 @@ function parseTelloStatePacket(
     tempC = Math.round(fields.templ)
   }
 
+  let accelG = prev.accelG
+  if (
+    fields.agx !== undefined &&
+    fields.agy !== undefined &&
+    fields.agz !== undefined
+  ) {
+    const magG = Math.hypot(fields.agx, fields.agy, fields.agz) / 1000
+    accelG = Math.round(magG * 100) / 100
+  }
+
   return {
     battery: fields.bat !== undefined ? Math.round(fields.bat) : prev.battery,
     heightCm: fields.h !== undefined ? Math.round(fields.h) : prev.heightCm,
@@ -100,7 +111,8 @@ function parseTelloStatePacket(
       fields.time !== undefined ? Math.round(fields.time) : prev.flightTimeSec,
     pitch: fields.pitch !== undefined ? fields.pitch : prev.pitch,
     roll: fields.roll !== undefined ? fields.roll : prev.roll,
-    yaw: fields.yaw !== undefined ? fields.yaw : prev.yaw
+    yaw: fields.yaw !== undefined ? fields.yaw : prev.yaw,
+    accelG
   }
 }
 
@@ -190,6 +202,7 @@ export class TelloService extends EventEmitter {
   private simBatteryFloat = 95
   private simTempFloat = 41
   private simFlightTimeFloat = 0
+  private simImpactTicks = 0
 
   getState(): TelloState {
     return {
@@ -860,7 +873,8 @@ export class TelloService extends EventEmitter {
         flightTimeSec: 0,
         pitch: 0,
         roll: 0,
-        yaw: 0
+        yaw: 0,
+        accelG: 1.0
       }
     })
 
@@ -887,21 +901,25 @@ export class TelloService extends EventEmitter {
         this.emitLog('[sim] Landing — descending smoothly.')
         return { ok: true, message: 'Simulated landing.' }
 
-      case 'emergency':
+      case 'emergency': {
+        const wasAirborne = this.state.inAir && (this.state.telemetry.heightCm ?? 0) > 20
         this.simLanding = false
         this.simTargetHeightCm = 0
         this.simRc = { ...ZERO_RC }
+        this.simImpactTicks = wasAirborne ? 4 : 0
         this.setState({
           inAir: false,
           telemetry: {
             ...this.state.telemetry,
             heightCm: 0,
             pitch: 0,
-            roll: 0
+            roll: 0,
+            accelG: wasAirborne ? 3.5 : 1.0
           }
         })
         this.emitLog('[sim] EMERGENCY STOP — motors cut immediately.')
         return { ok: true, message: 'Simulated emergency stop.' }
+      }
 
       case 'streamon':
         this.setState({ streaming: true, videoPacketsPerSec: 30, videoFps: 30 })
@@ -966,6 +984,11 @@ export class TelloService extends EventEmitter {
       roll += (0 - roll) * 0.4
     }
 
+    const accelG = this.simImpactTicks > 0 ? 3.5 : 1.0
+    if (this.simImpactTicks > 0) {
+      this.simImpactTicks -= 1
+    }
+
     this.state = {
       ...this.state,
       inAir,
@@ -976,7 +999,8 @@ export class TelloService extends EventEmitter {
         flightTimeSec: Math.floor(this.simFlightTimeFloat),
         pitch: Math.round(pitch * 10) / 10,
         roll: Math.round(roll * 10) / 10,
-        yaw: Math.round(yaw * 10) / 10
+        yaw: Math.round(yaw * 10) / 10,
+        accelG
       }
     }
 
