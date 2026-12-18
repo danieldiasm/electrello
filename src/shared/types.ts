@@ -30,6 +30,57 @@ export interface RcControlInput {
   yaw: number
 }
 
+export type RcAxisKey = keyof RcControlInput
+
+/**
+ * - 'centered': raw [-1, 1] with neutral at 0 -> mapped to [-100, 100]
+ * - 'slider':   raw [-1, 1] resting at one end (-1) -> mapped to [0, 100]
+ */
+export type AxisInputMode = 'centered' | 'slider'
+
+export interface AxisBinding {
+  axisIndex: number | null
+  invert: boolean
+  deadzone: number
+  sensitivity: number
+  mode: AxisInputMode
+}
+
+export type ButtonActionKey =
+  | 'rotateLeftSlow'
+  | 'rotateRightSlow'
+  | 'slowMode'
+  | 'takeoff'
+  | 'land'
+  | 'emergency'
+
+export interface ButtonBindings {
+  rotateLeftSlow: number | null
+  rotateRightSlow: number | null
+  slowMode: number | null
+  takeoff: number | null
+  land: number | null
+  emergency: number | null
+}
+
+export interface ControllerConfig {
+  preferredDeviceId: string | null
+  axes: Record<RcAxisKey, AxisBinding>
+  buttons: ButtonBindings
+  /** Slow rotation yaw output (10..80) used by slow rotation buttons. */
+  slowRotationSpeed: number
+  /** Multiplier (0.1..0.8) applied to stick axes when slowMode button is held. */
+  slowModeScale: number
+}
+
+export interface GamepadDeviceInfo {
+  index: number
+  id: string
+  axesCount: number
+  buttonsCount: number
+  mapping: string
+}
+
 export interface JoystickState {
   connected: boolean
   name: string | null
