@@ -69,6 +69,7 @@ export type ButtonActionKey =
   | 'rotateLeftSlow'
   | 'rotateRightSlow'
   | 'slowMode'
+  | 'toggleNightMode'
   | 'takeoff'
   | 'land'
   | 'emergency'
@@ -77,6 +78,7 @@ export interface ButtonBindings {
   rotateLeftSlow: number | null
   rotateRightSlow: number | null
   slowMode: number | null
+  toggleNightMode: number | null
   takeoff: number | null
   land: number | null
   emergency: number | null

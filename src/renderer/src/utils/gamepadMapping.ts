@@ -50,6 +50,7 @@ export const DEFAULT_CONTROLLER_CONFIG: ControllerConfig = {
     rotateLeftSlow: null,
     rotateRightSlow: null,
     slowMode: null,
+    toggleNightMode: null,
     takeoff: null,
     land: null,
     emergency: null

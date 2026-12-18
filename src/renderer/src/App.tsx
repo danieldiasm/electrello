@@ -1,13 +1,40 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { CockpitView } from './components/CockpitView'
 import { ControllerSetup } from './components/ControllerSetup'
 import { useElectrello } from './hooks/useElectrello'
 import { useGamepad } from './hooks/useGamepad'
 
 type ActiveTab = 'dashboard' | 'cockpit' | 'controller'
+const NIGHT_MODE_STORAGE_KEY = 'electrello.cockpitNightMode.v1'
+
+function loadNightMode(): boolean {
+  try {
+    return window.localStorage.getItem(NIGHT_MODE_STORAGE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
 
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard')
+  const [cockpitNightMode, setCockpitNightMode] = useState<boolean>(() =>
+    loadNightMode()
+  )
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        NIGHT_MODE_STORAGE_KEY,
+        String(cockpitNightMode)
+      )
+    } catch {
+      // Ignore storage issues.
+    }
+  }, [cockpitNightMode])
+
+  const toggleCockpitNightMode = useCallback(() => {
+    setCockpitNightMode((prev) => !prev)
+  }, [])
 
   const {
     appInfo,
@@ -31,7 +58,8 @@ export function App() {
     telloConnected: isConnected,
     onFlightCommand: (cmd) => {
       void sendCommand(cmd)
-    }
+    },
+    onToggleNightMode: toggleCockpitNightMode
   })
 
   const controllerConnected =
@@ -49,7 +77,7 @@ export function App() {
 
   return (
     <div
-      className={`app-shell ${activeTab === 'cockpit' ? 'app-shell--cockpit' : ''}`}
+      className={`app-shell ${activeTab === 'cockpit' ? 'app-shell--cockpit' : ''} ${activeTab === 'cockpit' && cockpitNightMode ? 'app-shell--cockpit-night' : ''}`}
     >
       <header className="app-header">
         <div>
@@ -382,7 +410,10 @@ export function App() {
           <CockpitView
             tello={tello}
             liveAxes={liveAxes}
+            throttleMode={gamepad.config.axes.upDown.mode}
             slowModeActive={gamepad.slowModeActive}
+            nightMode={cockpitNightMode}
+            onToggleNightMode={toggleCockpitNightMode}
             onSetMode={(mode) => void setTelloMode(mode)}
             onConnect={() => void connectTello()}
             onDisconnect={() => void disconnectTello()}

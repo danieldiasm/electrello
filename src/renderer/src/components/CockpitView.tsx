@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type {
+  AxisInputMode,
   RcControlInput,
   TelloCommand,
   TelloMode,
@@ -11,13 +12,17 @@ import {
   BatteryLcdGauge,
   EngineTempDial,
   HeadingIndicator,
-  SpeedModeIndicator
+  SpeedModeIndicator,
+  ThrottleGauge
 } from './CockpitInstruments'
 
 interface CockpitViewProps {
   tello: TelloState | null
   liveAxes: RcControlInput
+  throttleMode: AxisInputMode
   slowModeActive: boolean
+  nightMode: boolean
+  onToggleNightMode: () => void
   onSetMode: (mode: TelloMode) => void
   onConnect: () => void
   onDisconnect: () => void
@@ -27,7 +32,10 @@ interface CockpitViewProps {
 export function CockpitView({
   tello,
   liveAxes,
+  throttleMode,
   slowModeActive,
+  nightMode,
+  onToggleNightMode,
   onSetMode,
   onConnect,
   onDisconnect,
@@ -425,27 +433,50 @@ export function CockpitView({
                   : `TELLO IMU (UDP :8890) · ${tello?.status.toUpperCase() ?? 'OFFLINE'}`}
             </span>
           </div>
-          <button
-            type="button"
-            className={`cockpit-btn cockpit-btn--sm ${stickPreview ? 'cockpit-btn--active' : ''}`}
-            onClick={() => setStickPreview((prev) => !prev)}
-            title="Preview the horizon and heading compass directly from your joystick"
-          >
-            {stickPreview ? 'Use IMU' : 'Stick Preview'}
-          </button>
+          <div className="button-row">
+            <button
+              type="button"
+              className={`cockpit-btn cockpit-btn--sm ${nightMode ? 'cockpit-btn--active' : ''}`}
+              onClick={onToggleNightMode}
+              title="Toggle Night Mode (darker Soviet teal + amber backlit instruments; also mappable to a controller button)"
+            >
+              {nightMode ? 'Night: ON' : 'Night Mode'}
+            </button>
+            <button
+              type="button"
+              className={`cockpit-btn cockpit-btn--sm ${stickPreview ? 'cockpit-btn--active' : ''}`}
+              onClick={() => setStickPreview((prev) => !prev)}
+              title="Preview the horizon and heading compass directly from your joystick"
+            >
+              {stickPreview ? 'Use IMU' : 'Stick Preview'}
+            </button>
+          </div>
         </div>
 
         <div className="instrument-cluster">
-          <ArtificialHorizon pitch={pitch} roll={roll} />
-          <HeadingIndicator yaw={yaw} />
-          <AltimeterDial heightCm={heightCm ?? null} />
-          <EngineTempDial tempC={tempC ?? null} />
+          <ArtificialHorizon
+            pitch={pitch}
+            roll={roll}
+            nightMode={nightMode}
+          />
+          <HeadingIndicator yaw={yaw} nightMode={nightMode} />
+          <AltimeterDial heightCm={heightCm ?? null} nightMode={nightMode} />
+          <ThrottleGauge
+            throttle={liveAxes.upDown}
+            mode={throttleMode}
+            nightMode={nightMode}
+          />
+          <EngineTempDial tempC={tempC ?? null} nightMode={nightMode} />
           <BatteryLcdGauge
             battery={battery ?? null}
             flightTimeSec={flightTimeSec ?? null}
             inAir={Boolean(tello?.inAir)}
+            nightMode={nightMode}
           />
-          <SpeedModeIndicator slowModeActive={slowModeActive} />
+          <SpeedModeIndicator
+            slowModeActive={slowModeActive}
+            nightMode={nightMode}
+          />
         </div>
       </section>
     </div>

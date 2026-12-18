@@ -31,6 +31,7 @@ export interface RawButtonSnapshot {
 interface UseGamepadOptions {
   telloConnected: boolean
   onFlightCommand?: (command: TelloCommand) => void
+  onToggleNightMode?: () => void
 }
 
 const IPC_SYNC_INTERVAL_MS = 50
@@ -75,7 +76,8 @@ function devicesEqual(
 
 export function useGamepad({
   telloConnected,
-  onFlightCommand
+  onFlightCommand,
+  onToggleNightMode
 }: UseGamepadOptions) {
   const [config, setConfig] = useState<ControllerConfig>(() =>
     loadControllerConfig()
@@ -102,6 +104,9 @@ export function useGamepad({
 
   const onFlightCommandRef = useRef(onFlightCommand)
   onFlightCommandRef.current = onFlightCommand
+
+  const onToggleNightModeRef = useRef(onToggleNightMode)
+  onToggleNightModeRef.current = onToggleNightMode
 
   const learnTargetRef = useRef<LearnTarget>(learnTarget)
   learnTargetRef.current = learnTarget
@@ -355,6 +360,10 @@ export function useGamepad({
           if (idx !== null && pressedFlags[idx] && !prevButtons[idx]) {
             onFlightCommandRef.current?.(cmd)
           }
+        }
+        const nightIdx = cfgButtons.toggleNightMode
+        if (nightIdx !== null && pressedFlags[nightIdx] && !prevButtons[nightIdx]) {
+          onToggleNightModeRef.current?.()
         }
       }
 

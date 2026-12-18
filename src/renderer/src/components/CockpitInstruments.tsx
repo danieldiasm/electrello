@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { AxisInputMode } from '@shared/types'
 
 const DIAL_CENTER = 100
 const DIAL_RADIUS = 80
@@ -40,19 +41,28 @@ function describeArc(
 function InstrumentHousing({
   children,
   ariaLabel,
-  withDialCircle = true
+  withDialCircle = true,
+  nightMode = false
 }: {
   children: ReactNode
   ariaLabel: string
   withDialCircle?: boolean
+  nightMode?: boolean
 }) {
   return (
     <svg
       viewBox="0 0 200 200"
-      className="dial-svg"
+      className={`dial-svg ${nightMode ? 'dial-svg--night' : ''}`}
       role="img"
       aria-label={ariaLabel}
     >
+      <defs>
+        <radialGradient id="night-amber-backlight" cx="50%" cy="50%" r="54%">
+          <stop offset="0%" stopColor="rgba(255, 176, 59, 0.22)" />
+          <stop offset="68%" stopColor="rgba(217, 119, 6, 0.12)" />
+          <stop offset="100%" stopColor="rgba(120, 53, 15, 0.05)" />
+        </radialGradient>
+      </defs>
       <rect
         x="4"
         y="4"
@@ -89,14 +99,24 @@ function InstrumentHousing({
         </g>
       ))}
       {withDialCircle && (
-        <circle
-          cx={DIAL_CENTER}
-          cy={DIAL_CENTER}
-          r={DIAL_RADIUS + 4}
-          fill="#0d1215"
-          stroke="#2f3a3f"
-          strokeWidth="2"
-        />
+        <>
+          <circle
+            cx={DIAL_CENTER}
+            cy={DIAL_CENTER}
+            r={DIAL_RADIUS + 4}
+            fill={nightMode ? '#140d06' : '#0d1215'}
+            stroke={nightMode ? '#5c3a16' : '#2f3a3f'}
+            strokeWidth="2"
+          />
+          {nightMode && (
+            <circle
+              cx={DIAL_CENTER}
+              cy={DIAL_CENTER}
+              r={DIAL_RADIUS + 2}
+              fill="url(#night-amber-backlight)"
+            />
+          )}
+        </>
       )}
       {children}
     </svg>
@@ -105,18 +125,21 @@ function InstrumentHousing({
 
 /**
  * Soviet АГБ-3 / KPP style Artificial Horizon (Attitude Indicator).
- * Shows live Pitch and Roll in the same 200x200 housing as every other instrument.
  */
 export function ArtificialHorizon({
   pitch,
-  roll
+  roll,
+  nightMode = false
 }: {
   pitch: number
   roll: number
+  nightMode?: boolean
 }) {
   const clampedPitch = clamp(pitch, -45, 45)
   const clampedRoll = clamp(roll, -90, 90)
   const pitchOffset = clampedPitch * HORIZON_PX_PER_DEGREE
+  const ink = nightMode ? '#ffbf5e' : '#f1f5f9'
+  const inkStrong = nightMode ? '#ffd07a' : '#f8fafc'
 
   return (
     <div className="instrument-tile">
@@ -130,6 +153,7 @@ export function ArtificialHorizon({
       </div>
 
       <InstrumentHousing
+        nightMode={nightMode}
         ariaLabel={`Artificial horizon: pitch ${Math.round(pitch)} degrees, roll ${Math.round(roll)} degrees`}
       >
         <defs>
@@ -137,16 +161,16 @@ export function ArtificialHorizon({
             <circle cx={DIAL_CENTER} cy={DIAL_CENTER} r={DIAL_RADIUS} />
           </clipPath>
           <linearGradient id="horizon-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#1e4d6b" />
-            <stop offset="100%" stopColor="#4689ad" />
+            <stop offset="0%" stopColor={nightMode ? '#152e3d' : '#1e4d6b'} />
+            <stop offset="100%" stopColor={nightMode ? '#2b5468' : '#4689ad'} />
           </linearGradient>
           <linearGradient id="horizon-ground" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6f4826" />
-            <stop offset="100%" stopColor="#3c2411" />
+            <stop offset="0%" stopColor={nightMode ? '#523217' : '#6f4826'} />
+            <stop offset="100%" stopColor={nightMode ? '#281608' : '#3c2411'} />
           </linearGradient>
           <radialGradient id="horizon-vignette" cx="50%" cy="50%" r="50%">
             <stop offset="72%" stopColor="rgba(0,0,0,0)" />
-            <stop offset="100%" stopColor="rgba(0,0,0,0.45)" />
+            <stop offset="100%" stopColor="rgba(0,0,0,0.48)" />
           </radialGradient>
         </defs>
 
@@ -154,7 +178,6 @@ export function ArtificialHorizon({
           <g
             transform={`rotate(${-clampedRoll} ${DIAL_CENTER} ${DIAL_CENTER}) translate(0 ${pitchOffset})`}
           >
-            {/* Sky hemisphere */}
             <rect
               x={-120}
               y={-220}
@@ -162,7 +185,6 @@ export function ArtificialHorizon({
               height={DIAL_CENTER + 220}
               fill="url(#horizon-sky)"
             />
-            {/* Ground hemisphere */}
             <rect
               x={-120}
               y={DIAL_CENTER}
@@ -170,17 +192,15 @@ export function ArtificialHorizon({
               height={320}
               fill="url(#horizon-ground)"
             />
-            {/* Horizon line */}
             <line
               x1={-120}
               y1={DIAL_CENTER}
               x2={320}
               y2={DIAL_CENTER}
-              stroke="#f8fafc"
+              stroke={inkStrong}
               strokeWidth="2.2"
             />
 
-            {/* Major pitch ladder marks (+/-10, 20, 30 deg) */}
             {PITCH_MARKS.map((deg) => {
               const y = DIAL_CENTER - deg * HORIZON_PX_PER_DEGREE
               const halfWidth = Math.abs(deg) === 20 ? 26 : 19
@@ -191,14 +211,14 @@ export function ArtificialHorizon({
                     y1={y}
                     x2={DIAL_CENTER + halfWidth}
                     y2={y}
-                    stroke="#f1f5f9"
+                    stroke={ink}
                     strokeWidth="1.6"
                   />
                   <text
                     x={DIAL_CENTER - halfWidth - 5}
                     y={y + 3}
                     textAnchor="end"
-                    fill="#f1f5f9"
+                    fill={ink}
                     fontSize="8"
                     fontFamily="ui-monospace, Consolas, monospace"
                   >
@@ -208,7 +228,7 @@ export function ArtificialHorizon({
                     x={DIAL_CENTER + halfWidth + 5}
                     y={y + 3}
                     textAnchor="start"
-                    fill="#f1f5f9"
+                    fill={ink}
                     fontSize="8"
                     fontFamily="ui-monospace, Consolas, monospace"
                   >
@@ -218,7 +238,6 @@ export function ArtificialHorizon({
               )
             })}
 
-            {/* Half-step pitch marks (+/-5, 15, 25 deg) */}
             {PITCH_HALF_MARKS.map((deg) => {
               const y = DIAL_CENTER - deg * HORIZON_PX_PER_DEGREE
               return (
@@ -228,14 +247,23 @@ export function ArtificialHorizon({
                   y1={y}
                   x2={DIAL_CENTER + 8}
                   y2={y}
-                  stroke="rgba(241,245,249,0.75)"
+                  stroke={nightMode ? 'rgba(255,191,94,0.75)' : 'rgba(241,245,249,0.75)'}
                   strokeWidth="1.1"
                 />
               )
             })}
           </g>
 
-          {/* Fixed top bank-angle scale */}
+          {/* Warm amber backlit wash in night mode */}
+          {nightMode && (
+            <circle
+              cx={DIAL_CENTER}
+              cy={DIAL_CENTER}
+              r={DIAL_RADIUS}
+              fill="rgba(245, 158, 11, 0.14)"
+            />
+          )}
+
           <g>
             {BANK_MARKS.map((deg) => {
               const isMajor =
@@ -248,7 +276,7 @@ export function ArtificialHorizon({
                   y1={DIAL_CENTER - DIAL_RADIUS + 2}
                   x2={DIAL_CENTER}
                   y2={DIAL_CENTER - DIAL_RADIUS + 2 + tickLen}
-                  stroke={deg === 0 ? '#facc15' : '#e2e8f0'}
+                  stroke={deg === 0 ? '#facc15' : ink}
                   strokeWidth={isMajor ? 1.8 : 1.2}
                   transform={`rotate(${deg} ${DIAL_CENTER} ${DIAL_CENTER})`}
                 />
@@ -256,14 +284,12 @@ export function ArtificialHorizon({
             })}
           </g>
 
-          {/* Rotating roll pointer triangle */}
           <polygon
             points={`${DIAL_CENTER},${DIAL_CENTER - DIAL_RADIUS + 12} ${DIAL_CENTER - 4.5},${DIAL_CENTER - DIAL_RADIUS + 20} ${DIAL_CENTER + 4.5},${DIAL_CENTER - DIAL_RADIUS + 20}`}
-            fill="#facc15"
+            fill={nightMode ? '#ffb020' : '#facc15'}
             transform={`rotate(${-clampedRoll} ${DIAL_CENTER} ${DIAL_CENTER})`}
           />
 
-          {/* Subtle glass vignette */}
           <circle
             cx={DIAL_CENTER}
             cy={DIAL_CENTER}
@@ -271,9 +297,8 @@ export function ArtificialHorizon({
             fill="url(#horizon-vignette)"
           />
 
-          {/* Fixed Soviet-style yellow aircraft reference silhouette */}
           <g
-            stroke="#facc15"
+            stroke={nightMode ? '#ffb020' : '#facc15'}
             strokeWidth="2.6"
             strokeLinecap="round"
             fill="none"
@@ -294,7 +319,12 @@ export function ArtificialHorizon({
               points={`${DIAL_CENTER - 12},${DIAL_CENTER} ${DIAL_CENTER - 6},${DIAL_CENTER + 6} ${DIAL_CENTER},${DIAL_CENTER} ${DIAL_CENTER + 6},${DIAL_CENTER + 6} ${DIAL_CENTER + 12},${DIAL_CENTER}`}
             />
           </g>
-          <circle cx={DIAL_CENTER} cy={DIAL_CENTER} r="2.4" fill="#facc15" />
+          <circle
+            cx={DIAL_CENTER}
+            cy={DIAL_CENTER}
+            r="2.4"
+            fill={nightMode ? '#ffb020' : '#facc15'}
+          />
         </g>
       </InstrumentHousing>
     </div>
@@ -303,9 +333,14 @@ export function ArtificialHorizon({
 
 /**
  * Real-plane Directional Gyro / Heading Indicator (Soviet ГМК / КИ-13 style).
- * Rotates a 360-degree compass rose beneath a fixed yellow lubber triangle.
  */
-export function HeadingIndicator({ yaw }: { yaw: number }) {
+export function HeadingIndicator({
+  yaw,
+  nightMode = false
+}: {
+  yaw: number
+  nightMode?: boolean
+}) {
   const heading = ((Math.round(yaw) % 360) + 360) % 360
   const ticks = Array.from({ length: 36 }, (_, i) => i * 10)
   const cardinalLabels: Record<number, string> = {
@@ -322,6 +357,8 @@ export function HeadingIndicator({ yaw }: { yaw: number }) {
     300: '30',
     330: '33'
   }
+  const tickInk = nightMode ? '#ffb84d' : '#e2e8f0'
+  const accent = nightMode ? '#ff9f1c' : '#facc15'
 
   return (
     <div className="instrument-tile">
@@ -331,7 +368,10 @@ export function HeadingIndicator({ yaw }: { yaw: number }) {
           {String(heading).padStart(3, '0')}°
         </span>
       </div>
-      <InstrumentHousing ariaLabel={`Heading indicator: ${heading} degrees`}>
+      <InstrumentHousing
+        nightMode={nightMode}
+        ariaLabel={`Heading indicator: ${heading} degrees`}
+      >
         <g transform={`rotate(${-heading} ${DIAL_CENTER} ${DIAL_CENTER})`}>
           {ticks.map((deg) => {
             const isMajor = deg % 30 === 0
@@ -362,7 +402,7 @@ export function HeadingIndicator({ yaw }: { yaw: number }) {
                   y1={outer.y}
                   x2={inner.x}
                   y2={inner.y}
-                  stroke={deg === 0 ? '#ef4444' : '#e2e8f0'}
+                  stroke={deg === 0 ? '#ef4444' : tickInk}
                   strokeWidth={isMajor ? 2 : 1.1}
                 />
                 {label && (
@@ -372,11 +412,7 @@ export function HeadingIndicator({ yaw }: { yaw: number }) {
                     textAnchor="middle"
                     dominantBaseline="central"
                     fill={
-                      deg === 0
-                        ? '#f87171'
-                        : isCardinal
-                          ? '#facc15'
-                          : '#e2e8f0'
+                      deg === 0 ? '#f87171' : isCardinal ? accent : tickInk
                     }
                     fontSize={isCardinal ? '12' : '9.5'}
                     fontWeight="700"
@@ -391,9 +427,9 @@ export function HeadingIndicator({ yaw }: { yaw: number }) {
           })}
         </g>
 
-        <polygon points="100,19 94,30 106,30" fill="#facc15" />
+        <polygon points="100,19 94,30 106,30" fill={accent} />
 
-        <g fill="#facc15" opacity="0.92">
+        <g fill={accent} opacity="0.92">
           <rect x="98.2" y="74" width="3.6" height="44" rx="1.8" />
           <polygon points="100,88 73,103 73,107 100,98 127,107 127,103" />
           <polygon points="100,111 89,119 89,122 100,117 111,122 111,119" />
@@ -406,12 +442,24 @@ export function HeadingIndicator({ yaw }: { yaw: number }) {
 /**
  * Soviet VD-10 style Altimeter scaled to Ryze Tello's 10 m (1000 cm) ceiling.
  */
-export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
+export function AltimeterDial({
+  heightCm,
+  nightMode = false
+}: {
+  heightCm: number | null
+  nightMode?: boolean
+}) {
   const MAX_METERS = 10
   const safeCm = heightCm ?? 0
   const meters = clamp(safeCm / 100, 0, MAX_METERS)
   const needleAngle = (meters / MAX_METERS) * 360
   const minorTicks = Array.from({ length: 50 }, (_, i) => i)
+
+  const majorInk = nightMode ? '#ffc266' : '#f8fafc'
+  const minorInk = nightMode
+    ? 'rgba(255, 184, 77, 0.55)'
+    : 'rgba(226, 232, 240, 0.55)'
+  const labelInk = nightMode ? '#d98a2b' : '#94a3b8'
 
   return (
     <div className="instrument-tile">
@@ -422,6 +470,7 @@ export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
         </span>
       </div>
       <InstrumentHousing
+        nightMode={nightMode}
         ariaLabel={`Altimeter: ${heightCm != null ? `${safeCm} centimeters` : 'no data'}`}
       >
         {minorTicks.map((i) => {
@@ -453,7 +502,7 @@ export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
                 y1={outer.y}
                 x2={inner.x}
                 y2={inner.y}
-                stroke={isMajor ? '#f8fafc' : 'rgba(226,232,240,0.55)'}
+                stroke={isMajor ? majorInk : minorInk}
                 strokeWidth={isMajor ? 2 : 1}
               />
               {isMajor && (
@@ -462,7 +511,7 @@ export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
                   y={textPos.y}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill="#f8fafc"
+                  fill={majorInk}
                   fontSize="11.5"
                   fontWeight="700"
                   fontFamily="ui-monospace, Consolas, monospace"
@@ -478,7 +527,7 @@ export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
           x={DIAL_CENTER}
           y="67"
           textAnchor="middle"
-          fill="#94a3b8"
+          fill={labelInk}
           fontSize="8.5"
           fontWeight="700"
           fontFamily="ui-monospace, Consolas, monospace"
@@ -492,15 +541,15 @@ export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
           width="68"
           height="22"
           rx="4"
-          fill="#06090b"
-          stroke="#334155"
+          fill={nightMode ? '#1a0e04' : '#06090b'}
+          stroke={nightMode ? '#6e4214' : '#334155'}
           strokeWidth="1.2"
         />
         <text
           x={DIAL_CENTER}
           y="136.5"
           textAnchor="middle"
-          fill="#e2e8f0"
+          fill={majorInk}
           fontSize="11"
           fontWeight="700"
           fontFamily="ui-monospace, Consolas, monospace"
@@ -511,16 +560,19 @@ export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
         <g transform={`rotate(${needleAngle} ${DIAL_CENTER} ${DIAL_CENTER})`}>
           <polygon
             points="100,26 96.5,104 100,116 103.5,104"
-            fill="#f8fafc"
+            fill={majorInk}
           />
-          <polygon points="100,26 98,42 102,42" fill="#facc15" />
+          <polygon
+            points="100,26 98,42 102,42"
+            fill={nightMode ? '#ff9800' : '#facc15'}
+          />
         </g>
         <circle
           cx={DIAL_CENTER}
           cy={DIAL_CENTER}
           r="7"
           fill="#1e293b"
-          stroke="#f8fafc"
+          stroke={majorInk}
           strokeWidth="1.5"
         />
       </InstrumentHousing>
@@ -530,9 +582,14 @@ export function AltimeterDial({ heightCm }: { heightCm: number | null }) {
 
 /**
  * Soviet helicopter-style Engine / VPU Temperature Dial (0-100°C).
- * Ryze Tello zones: Green <= 70°C (normal), Amber 70-85°C (warm), Red 85-100°C (overheat).
  */
-export function EngineTempDial({ tempC }: { tempC: number | null }) {
+export function EngineTempDial({
+  tempC,
+  nightMode = false
+}: {
+  tempC: number | null
+  nightMode?: boolean
+}) {
   const MIN_ANGLE = -130
   const MAX_ANGLE = 130
   const tempToAngle = (t: number): number =>
@@ -543,6 +600,8 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
   const isOverheat = tempC != null && tempC >= 85
   const isWarm = tempC != null && tempC >= 70 && tempC < 85
   const majorMarks = [0, 20, 40, 60, 80, 100]
+  const tickInk = nightMode ? '#ffc266' : '#f1f5f9'
+  const labelInk = nightMode ? '#d98a2b' : '#94a3b8'
 
   return (
     <div className="instrument-tile">
@@ -555,6 +614,7 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
         </span>
       </div>
       <InstrumentHousing
+        nightMode={nightMode}
         ariaLabel={`Core temperature: ${tempC != null ? `${tempC} degrees Celsius` : 'no data'}`}
       >
         <path
@@ -568,7 +628,7 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
           fill="none"
           stroke="#22c55e"
           strokeWidth="6"
-          opacity="0.85"
+          opacity={nightMode ? 0.72 : 0.85}
         />
         <path
           d={describeArc(
@@ -625,7 +685,7 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
                 y1={outer.y}
                 x2={inner.x}
                 y2={inner.y}
-                stroke={t >= 85 ? '#fca5a5' : '#f1f5f9'}
+                stroke={t >= 85 ? '#fca5a5' : tickInk}
                 strokeWidth={isMajor ? 2 : 1.2}
               />
               {isMajor && (
@@ -634,7 +694,7 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
                   y={textPos.y}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill={t >= 80 ? '#fca5a5' : '#e2e8f0'}
+                  fill={t >= 80 ? '#fca5a5' : tickInk}
                   fontSize="10"
                   fontWeight="700"
                   fontFamily="ui-monospace, Consolas, monospace"
@@ -650,7 +710,7 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
           x={DIAL_CENTER}
           y="72"
           textAnchor="middle"
-          fill="#94a3b8"
+          fill={labelInk}
           fontSize="8.5"
           fontWeight="700"
           fontFamily="ui-monospace, Consolas, monospace"
@@ -671,7 +731,7 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
             x={DIAL_CENTER}
             y="160"
             textAnchor="middle"
-            fill={isOverheat ? '#fca5a5' : '#64748b'}
+            fill={isOverheat ? '#fca5a5' : labelInk}
             fontSize="7.5"
             fontWeight="700"
             fontFamily="ui-monospace, Consolas, monospace"
@@ -683,7 +743,7 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
         <g transform={`rotate(${needleAngle} ${DIAL_CENTER} ${DIAL_CENTER})`}>
           <polygon
             points="100,28 97,102 100,114 103,102"
-            fill={isOverheat ? '#ef4444' : '#facc15'}
+            fill={isOverheat ? '#ef4444' : nightMode ? '#ffb020' : '#facc15'}
           />
         </g>
         <circle
@@ -691,7 +751,7 @@ export function EngineTempDial({ tempC }: { tempC: number | null }) {
           cy={DIAL_CENTER}
           r="7"
           fill="#1e293b"
-          stroke="#e2e8f0"
+          stroke={tickInk}
           strokeWidth="1.5"
         />
       </InstrumentHousing>
@@ -707,17 +767,19 @@ function formatFlightTime(seconds: number | null): string {
 }
 
 /**
- * Retro backlit aviation LCD Fuel / Battery Gauge with segmented bar,
- * bold percentage readout, and flight timer.
+ * Retro backlit aviation LCD Fuel / Battery Gauge.
+ * Switches to warm amber night backlighting when nightMode is active.
  */
 export function BatteryLcdGauge({
   battery,
   flightTimeSec,
-  inAir
+  inAir,
+  nightMode = false
 }: {
   battery: number | null
   flightTimeSec: number | null
   inAir: boolean
+  nightMode?: boolean
 }) {
   const TOTAL_SEGMENTS = 16
   const pct = battery != null ? clamp(battery, 0, 100) : 0
@@ -735,9 +797,9 @@ export function BatteryLcdGauge({
         </span>
       </div>
 
-      <div className="lcd-bezel">
+      <div className={`lcd-bezel ${nightMode ? 'lcd-bezel--night' : ''}`}>
         <div
-          className={`lcd-screen ${isCritical ? 'lcd-screen--critical' : isLow ? 'lcd-screen--low' : ''}`}
+          className={`lcd-screen ${nightMode ? 'lcd-screen--night' : ''} ${isCritical ? 'lcd-screen--critical' : isLow ? 'lcd-screen--low' : ''}`}
         >
           <div className="lcd-top-row mono">
             <span className="lcd-tag">FUEL QTY</span>
@@ -793,12 +855,16 @@ export function BatteryLcdGauge({
  * Normal rate = glowing GREEN jewel lamp; Slow / precision rate = glowing RED jewel lamp.
  */
 export function SpeedModeIndicator({
-  slowModeActive
+  slowModeActive,
+  nightMode = false
 }: {
   slowModeActive: boolean
+  nightMode?: boolean
 }) {
   const normalLit = !slowModeActive
   const slowLit = slowModeActive
+  const dimText = nightMode ? '#7a5429' : '#64748b'
+  const dimSubText = nightMode ? '#5c3e1d' : '#475569'
 
   return (
     <div className="instrument-tile">
@@ -813,6 +879,7 @@ export function SpeedModeIndicator({
 
       <InstrumentHousing
         withDialCircle={false}
+        nightMode={nightMode}
         ariaLabel={`Speed mode indicator: ${slowLit ? 'Slow mode active' : 'Normal mode active'}`}
       >
         <defs>
@@ -834,14 +901,26 @@ export function SpeedModeIndicator({
             <stop offset="0%" stopColor="#351919" />
             <stop offset="100%" stopColor="#170909" />
           </radialGradient>
-          <filter id="lamp-glow-green" x="-40%" y="-40%" width="180%" height="180%">
+          <filter
+            id="lamp-glow-green"
+            x="-40%"
+            y="-40%"
+            width="180%"
+            height="180%"
+          >
             <feGaussianBlur stdDeviation="5" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
-          <filter id="lamp-glow-red" x="-40%" y="-40%" width="180%" height="180%">
+          <filter
+            id="lamp-glow-red"
+            x="-40%"
+            y="-40%"
+            width="180%"
+            height="180%"
+          >
             <feGaussianBlur stdDeviation="5" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -850,31 +929,27 @@ export function SpeedModeIndicator({
           </filter>
         </defs>
 
-        {/* Inner recessed annunciator plate */}
         <rect
           x="28"
           y="26"
           width="144"
           height="148"
           rx="12"
-          fill="#0c1114"
-          stroke="#2a353a"
+          fill={nightMode ? '#140d06' : '#0c1114'}
+          stroke={nightMode ? '#5c3a16' : '#2a353a'}
           strokeWidth="1.6"
         />
 
-        {/* Divider line between Normal & Slow lamps */}
         <line
           x1="40"
           y1="100"
           x2="160"
           y2="100"
-          stroke="#232e33"
+          stroke={nightMode ? '#3b240d' : '#232e33'}
           strokeWidth="1.5"
         />
 
-        {/* Top Jewel Lamp: NORMAL (GREEN) */}
         <g>
-          {/* Metallic lamp collar */}
           <circle
             cx="72"
             cy="64"
@@ -890,7 +965,6 @@ export function SpeedModeIndicator({
             fill={normalLit ? 'url(#lamp-green-on)' : 'url(#lamp-green-off)'}
             filter={normalLit ? 'url(#lamp-glow-green)' : undefined}
           />
-          {/* Specular glass reflection */}
           <ellipse
             cx="66"
             cy="57"
@@ -903,7 +977,7 @@ export function SpeedModeIndicator({
           <text
             x="104"
             y="60"
-            fill={normalLit ? '#86efac' : '#64748b'}
+            fill={normalLit ? '#86efac' : dimText}
             fontSize="12"
             fontWeight="800"
             fontFamily="ui-monospace, Consolas, monospace"
@@ -913,7 +987,7 @@ export function SpeedModeIndicator({
           <text
             x="104"
             y="74"
-            fill={normalLit ? '#bbf7d0' : '#475569'}
+            fill={normalLit ? '#bbf7d0' : dimSubText}
             fontSize="8.5"
             fontWeight="700"
             fontFamily="ui-monospace, Consolas, monospace"
@@ -922,7 +996,6 @@ export function SpeedModeIndicator({
           </text>
         </g>
 
-        {/* Bottom Jewel Lamp: SLOW (RED) */}
         <g>
           <circle
             cx="72"
@@ -951,7 +1024,7 @@ export function SpeedModeIndicator({
           <text
             x="104"
             y="132"
-            fill={slowLit ? '#fca5a5' : '#64748b'}
+            fill={slowLit ? '#fca5a5' : dimText}
             fontSize="12"
             fontWeight="800"
             fontFamily="ui-monospace, Consolas, monospace"
@@ -961,7 +1034,7 @@ export function SpeedModeIndicator({
           <text
             x="104"
             y="146"
-            fill={slowLit ? '#fecaca' : '#475569'}
+            fill={slowLit ? '#fecaca' : dimSubText}
             fontSize="8.5"
             fontWeight="700"
             fontFamily="ui-monospace, Consolas, monospace"
@@ -969,6 +1042,246 @@ export function SpeedModeIndicator({
             PRECISION
           </text>
         </g>
+      </InstrumentHousing>
+    </div>
+  )
+}
+
+/**
+ * Aviation Collective / Throttle Power Gauge inside the same 200x200 housing.
+ * Supports both 'centered' (-100..+100 hover-center) and 'slider' (0..100%) throttle modes.
+ */
+export function ThrottleGauge({
+  throttle,
+  mode = 'centered',
+  nightMode = false
+}: {
+  throttle: number
+  mode?: AxisInputMode
+  nightMode?: boolean
+}) {
+  const isSlider = mode === 'slider'
+  const clamped = isSlider ? clamp(throttle, 0, 100) : clamp(throttle, -100, 100)
+
+  const BAR_TOP = 36
+  const BAR_BOTTOM = 152
+  const BAR_HEIGHT = BAR_BOTTOM - BAR_TOP
+  const BAR_CENTER = BAR_TOP + BAR_HEIGHT / 2
+
+  const pointerY = isSlider
+    ? BAR_BOTTOM - (clamped / 100) * BAR_HEIGHT
+    : BAR_CENTER - (clamped / 100) * (BAR_HEIGHT / 2)
+
+  const fillY = isSlider ? pointerY : Math.min(BAR_CENTER, pointerY)
+  const fillHeight = isSlider
+    ? Math.max(0, BAR_BOTTOM - pointerY)
+    : Math.abs(pointerY - BAR_CENTER)
+
+  const fillColor = isSlider
+    ? clamped >= 85
+      ? '#ef4444'
+      : clamped >= 60
+        ? '#f59e0b'
+        : nightMode
+          ? '#ffb020'
+          : '#22c55e'
+    : clamped >= 0
+      ? nightMode
+        ? '#ffb020'
+        : '#38bdf8'
+      : '#f97316'
+
+  const ink = nightMode ? '#ffc266' : '#e2e8f0'
+  const mutedInk = nightMode ? '#c88029' : '#94a3b8'
+  const accent = nightMode ? '#ff9f1c' : '#facc15'
+
+  const marks = isSlider
+    ? [
+        { label: '100', y: BAR_TOP },
+        { label: '75', y: BAR_TOP + BAR_HEIGHT * 0.25 },
+        { label: '50', y: BAR_CENTER },
+        { label: '25', y: BAR_TOP + BAR_HEIGHT * 0.75 },
+        { label: '0', y: BAR_BOTTOM }
+      ]
+    : [
+        { label: '+100', y: BAR_TOP },
+        { label: '+50', y: BAR_TOP + BAR_HEIGHT * 0.25 },
+        { label: 'HVR', y: BAR_CENTER },
+        { label: '-50', y: BAR_TOP + BAR_HEIGHT * 0.75 },
+        { label: '-100', y: BAR_BOTTOM }
+      ]
+
+  const readoutText = isSlider
+    ? `${clamped}%`
+    : `${clamped > 0 ? '+' : ''}${clamped}%`
+
+  return (
+    <div className="instrument-tile">
+      <div className="instrument-tile__head">
+        <span className="instrument-tile__title">Throttle</span>
+        <span className="instrument-tile__code mono">{readoutText}</span>
+      </div>
+
+      <InstrumentHousing
+        withDialCircle={false}
+        nightMode={nightMode}
+        ariaLabel={`Throttle gauge: ${readoutText}`}
+      >
+        <rect
+          x="26"
+          y="24"
+          width="148"
+          height="152"
+          rx="12"
+          fill={nightMode ? '#140d06' : '#0c1114'}
+          stroke={nightMode ? '#5c3a16' : '#2a353a'}
+          strokeWidth="1.6"
+        />
+
+        {nightMode && (
+          <rect
+            x="28"
+            y="26"
+            width="144"
+            height="148"
+            rx="10"
+            fill="url(#night-amber-backlight)"
+          />
+        )}
+
+        {/* Graduated scale ticks & labels on left side */}
+        {marks.map(({ label, y }) => {
+          const isZero = label === 'HVR' || label === '0'
+          return (
+            <g key={label}>
+              <line
+                x1="76"
+                y1={y}
+                x2="86"
+                y2={y}
+                stroke={isZero ? accent : ink}
+                strokeWidth={isZero ? 2 : 1.3}
+              />
+              <text
+                x="72"
+                y={y + 3}
+                textAnchor="end"
+                fill={isZero ? accent : ink}
+                fontSize="8.5"
+                fontWeight="700"
+                fontFamily="ui-monospace, Consolas, monospace"
+              >
+                {label}
+              </text>
+            </g>
+          )
+        })}
+
+        {/* Minor ticks */}
+        {Array.from({ length: 9 }, (_, i) => i).map((i) => {
+          const y = BAR_TOP + (i / 8) * BAR_HEIGHT
+          if (i % 2 === 0) return null
+          return (
+            <line
+              key={i}
+              x1="80"
+              y1={y}
+              x2="86"
+              y2={y}
+              stroke={mutedInk}
+              strokeWidth="1"
+            />
+          )
+        })}
+
+        {/* Vertical throttle bar track */}
+        <rect
+          x="90"
+          y={BAR_TOP}
+          width="26"
+          height={BAR_HEIGHT}
+          rx="4"
+          fill="#06090b"
+          stroke={nightMode ? '#6e4214' : '#334155'}
+          strokeWidth="1.4"
+        />
+
+        {/* Active throttle bar fill */}
+        {fillHeight > 0.5 && (
+          <rect
+            x="92"
+            y={fillY}
+            width="22"
+            height={fillHeight}
+            rx="2"
+            fill={fillColor}
+          />
+        )}
+
+        {/* Hover center reference line in centered mode */}
+        {!isSlider && (
+          <line
+            x1="88"
+            y1={BAR_CENTER}
+            x2="118"
+            y2={BAR_CENTER}
+            stroke={accent}
+            strokeWidth="1.8"
+          />
+        )}
+
+        {/* Sliding pointer triangle on right of bar */}
+        <polygon
+          points={`121,${pointerY} 131,${pointerY - 5.5} 131,${pointerY + 5.5}`}
+          fill={accent}
+        />
+
+        {/* Side status column */}
+        <text
+          x="148"
+          y="54"
+          textAnchor="middle"
+          fill={mutedInk}
+          fontSize="7.5"
+          fontWeight="700"
+          fontFamily="ui-monospace, Consolas, monospace"
+        >
+          {isSlider ? 'MAX' : 'CLIMB'}
+        </text>
+        <text
+          x="148"
+          y="144"
+          textAnchor="middle"
+          fill={mutedInk}
+          fontSize="7.5"
+          fontWeight="700"
+          fontFamily="ui-monospace, Consolas, monospace"
+        >
+          {isSlider ? 'IDLE' : 'DESC'}
+        </text>
+
+        {/* Bottom digital percentage box */}
+        <rect
+          x="60"
+          y="157"
+          width="80"
+          height="16"
+          rx="3"
+          fill={nightMode ? '#1a0e04' : '#06090b'}
+          stroke={nightMode ? '#6e4214' : '#334155'}
+          strokeWidth="1"
+        />
+        <text
+          x="100"
+          y="168.5"
+          textAnchor="middle"
+          fill={ink}
+          fontSize="9.5"
+          fontWeight="700"
+          fontFamily="ui-monospace, Consolas, monospace"
+        >
+          THR {readoutText}
+        </text>
       </InstrumentHousing>
     </div>
   )

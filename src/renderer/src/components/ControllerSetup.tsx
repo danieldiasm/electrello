@@ -81,6 +81,11 @@ const BUTTON_METADATA: Array<{
     hint: 'Hold to scale down all stick axes'
   },
   {
+    key: 'toggleNightMode',
+    label: 'Cockpit Night Mode',
+    hint: 'Press to toggle dark teal & amber backlit dials'
+  },
+  {
     key: 'takeoff',
     label: 'Takeoff',
     hint: 'Press to send takeoff command'
