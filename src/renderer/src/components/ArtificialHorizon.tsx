@@ -1,7 +1,6 @@
 interface ArtificialHorizonProps {
   pitch: number
   roll: number
-  yaw: number
   isPreview?: boolean
 }
 
@@ -16,21 +15,14 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value))
 }
 
-function normalizeHeading(yaw: number): number {
-  const mod = ((Math.round(yaw) % 360) + 360) % 360
-  return mod
-}
-
 export function ArtificialHorizon({
   pitch,
   roll,
-  yaw,
   isPreview = false
 }: ArtificialHorizonProps) {
   const clampedPitch = clamp(pitch, -45, 45)
   const clampedRoll = clamp(roll, -90, 90)
   const pitchOffset = clampedPitch * PX_PER_DEGREE
-  const heading = normalizeHeading(yaw)
 
   return (
     <div className="horizon-instrument">
@@ -39,7 +31,7 @@ export function ArtificialHorizon({
           viewBox="0 0 240 240"
           className="horizon-svg"
           role="img"
-          aria-label={`Artificial horizon: pitch ${Math.round(pitch)} degrees, roll ${Math.round(roll)} degrees, heading ${heading} degrees`}
+          aria-label={`Artificial horizon: pitch ${Math.round(pitch)} degrees, roll ${Math.round(roll)} degrees`}
         >
           <defs>
             <clipPath id="horizon-dial-clip">
@@ -239,12 +231,6 @@ export function ArtificialHorizon({
           <span className="horizon-readout__val">
             {roll >= 0 ? '+' : ''}
             {Math.round(roll)}°
-          </span>
-        </div>
-        <div className="horizon-readout">
-          <span className="horizon-readout__label">HDG</span>
-          <span className="horizon-readout__val">
-            {String(heading).padStart(3, '0')}°
           </span>
         </div>
       </div>

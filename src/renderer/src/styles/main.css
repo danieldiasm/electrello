@@ -799,20 +799,14 @@ body,
   flex: 1;
   display: flex;
   flex-direction: column;
+  gap: 18px;
 }
 
-.cockpit-grid {
-  flex: 1;
+.cockpit-instruments-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(270px, 320px) minmax(0, 1fr);
   gap: 18px;
-  align-items: start;
-}
-
-.cockpit-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  align-items: stretch;
 }
 
 .cockpit-card {
@@ -916,6 +910,11 @@ body,
   border-radius: 10px;
   overflow: hidden;
   box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.75);
+}
+
+.camera-viewport--wide {
+  aspect-ratio: auto;
+  height: clamp(320px, 50vh, 540px);
 }
 
 .camera-canvas {
@@ -1055,7 +1054,7 @@ body,
 .horizon-readouts {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1094,42 +1093,169 @@ body,
   padding: 6px 10px;
 }
 
-/* Cockpit essential telemetry gauges */
-.cockpit-telemetry-grid {
+/* Flight instrument cluster (right of Artificial Horizon) */
+.instrument-cluster {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 14px;
+  align-items: start;
+  flex: 1;
 }
 
-.cockpit-gauge {
-  background: var(--soviet-panel);
-  border: 1px solid #090e10;
-  border-radius: 8px;
-  padding: 12px;
+.instrument-tile {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+  align-items: center;
 }
 
-.cockpit-gauge__label {
+.instrument-tile__head {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.instrument-tile__title {
   font-size: 0.72rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--soviet-muted);
+  color: #0b1819;
 }
 
-.cockpit-gauge__value {
-  font-size: 1.2rem;
+.instrument-tile__code {
+  font-size: 0.78rem;
   font-weight: 700;
-  color: var(--soviet-ink);
+  color: #0f2021;
 }
 
-.cockpit-gauge__value--warn {
-  color: #fca5a5;
+.text-warn {
+  color: #7c2d12;
+}
+
+.text-danger {
+  color: #7f1d1d;
+}
+
+.dial-svg {
+  width: 100%;
+  max-width: 196px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.32));
+}
+
+/* Digital LCD Fuel / Battery Gauge */
+.lcd-bezel {
+  width: 100%;
+  max-width: 210px;
+  aspect-ratio: 1 / 1;
+  background: #151b1e;
+  border: 3px solid #0a0e10;
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.32);
+}
+
+.lcd-screen {
+  flex: 1;
+  background: linear-gradient(180deg, #9db384 0%, #89a171 100%);
+  border: 2px solid #2b352a;
+  border-radius: 8px;
+  padding: 10px;
+  color: #162216;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow:
+    inset 0 2px 8px rgba(10, 20, 10, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.lcd-screen--low {
+  background: linear-gradient(180deg, #d8bc6e 0%, #c4a453 100%);
+  color: #261b08;
+}
+
+.lcd-screen--critical {
+  background: linear-gradient(180deg, #dc7c6e 0%, #c35e50 100%);
+  color: #2a0a07;
+}
+
+.lcd-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.lcd-warn-flag {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(20, 32, 20, 0.16);
+}
+
+.lcd-main-value {
+  font-size: 2.05rem;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  letter-spacing: 0.04em;
+  text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.lcd-bar {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+  height: 22px;
+  padding: 3px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(22, 34, 22, 0.45);
+  background: rgba(22, 34, 22, 0.1);
+}
+
+.lcd-seg {
+  border-radius: 1px;
+  background: rgba(22, 34, 22, 0.12);
+}
+
+.lcd-seg--on {
+  background: #162216;
+}
+
+.lcd-seg--on.lcd-seg--crit {
+  background: #5b110d;
+}
+
+.lcd-seg--on.lcd-seg--warn {
+  background: #422b08;
+}
+
+.lcd-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.6rem;
+  font-weight: 700;
+  opacity: 0.78;
+}
+
+.lcd-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 6px;
+  border-top: 1px solid rgba(22, 34, 22, 0.25);
+  font-size: 0.72rem;
 }
 
 @media (max-width: 960px) {
-  .cockpit-grid {
+  .cockpit-instruments-row {
     grid-template-columns: 1fr;
   }
 

@@ -6,6 +6,12 @@ import type {
   TelloState
 } from '@shared/types'
 import { ArtificialHorizon } from './ArtificialHorizon'
+import {
+  AltimeterDial,
+  BatteryLcdGauge,
+  EngineTempDial,
+  HeadingIndicator
+} from './CockpitInstruments'
 
 interface CockpitViewProps {
   tello: TelloState | null
@@ -243,240 +249,221 @@ export function CockpitView({
 
   return (
     <div className="cockpit-panel">
-      <div className="cockpit-grid">
-        {/* Primary Camera Feed Viewport */}
-        <section className="cockpit-card cockpit-card--camera">
-          <div className="cockpit-card__header">
-            <div>
-              <h2>Optical Camera Feed</h2>
-              <span className="cockpit-sub mono">
-                {mode === 'simulation'
-                  ? 'SIMULATION SYNTHETIC FPV'
-                  : `LIVE H.264 UDP :${tello?.videoPort ?? 11111}`}
-              </span>
-            </div>
-
-            <div className="button-row">
-              <div
-                className="mode-toggle mode-toggle--cockpit"
-                role="group"
-                aria-label="Cockpit mode"
-              >
-                <button
-                  type="button"
-                  className={`mode-toggle__btn ${mode === 'live' ? 'mode-toggle__btn--active' : ''}`}
-                  disabled={isConnected || isConnecting}
-                  onClick={() => onSetMode('live')}
-                >
-                  Live
-                </button>
-                <button
-                  type="button"
-                  className={`mode-toggle__btn ${mode === 'simulation' ? 'mode-toggle__btn--active mode-toggle__btn--sim' : ''}`}
-                  disabled={isConnected || isConnecting}
-                  onClick={() => onSetMode('simulation')}
-                >
-                  Sim
-                </button>
-              </div>
-
-              {!isConnected ? (
-                <button
-                  type="button"
-                  className="cockpit-btn cockpit-btn--accent"
-                  disabled={isConnecting}
-                  onClick={onConnect}
-                >
-                  {isConnecting
-                    ? 'Connecting...'
-                    : mode === 'simulation'
-                      ? 'Start Sim'
-                      : 'Connect Tello'}
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className={`cockpit-btn ${isStreaming ? 'cockpit-btn--active' : 'cockpit-btn--accent'}`}
-                    onClick={() =>
-                      onSendCommand(isStreaming ? 'streamoff' : 'streamon')
-                    }
-                  >
-                    {isStreaming ? 'Stop Stream' : 'Start Stream'}
-                  </button>
-                  <button
-                    type="button"
-                    className="cockpit-btn"
-                    onClick={onDisconnect}
-                  >
-                    {mode === 'simulation' ? 'Stop Sim' : 'Disconnect'}
-                  </button>
-                </>
-              )}
-            </div>
+      {/* Full-width Optical Camera Feed */}
+      <section className="cockpit-card cockpit-card--camera">
+        <div className="cockpit-card__header">
+          <div>
+            <h2>Optical Camera Feed</h2>
+            <span className="cockpit-sub mono">
+              {mode === 'simulation'
+                ? 'SIMULATION SYNTHETIC FPV'
+                : `LIVE H.264 UDP :${tello?.videoPort ?? 11111}`}
+            </span>
           </div>
 
-          {tello?.lastError && (
-            <div className="alert-error" role="alert">
-              {tello.lastError}
-            </div>
-          )}
-
-          <div className="camera-viewport">
-            <canvas
-              ref={canvasRef}
-              width={640}
-              height={360}
-              className="camera-canvas"
-              aria-label="Ryze Tello live camera feed canvas"
-            />
-            <div className="camera-hud" aria-hidden="true">
-              <div className="camera-hud__corners" />
-              <div className="camera-hud__reticle" />
-              <div className="camera-hud__top-left mono">
-                <span
-                  className={`hud-dot ${isStreaming ? 'hud-dot--live' : ''}`}
-                />
-                {simStreaming
-                  ? `SIM CAMERA · ${tello?.inAir ? 'AIRBORNE' : 'GROUND'}`
-                  : isStreaming
-                    ? hasLiveFrame
-                      ? `LIVE${videoDimensions ? ` ${videoDimensions.width}×${videoDimensions.height}` : ''} · ${tello?.videoFps ?? 0} FPS (${tello?.videoPacketsPerSec ?? 0} pkt/s)`
-                      : `DECODING UDP :${tello?.videoPort ?? 11111} · ${tello?.videoPacketsPerSec ?? 0} pkt/s`
-                    : 'VIDEO STANDBY'}
-              </div>
-              <div className="camera-hud__top-right mono">
-                {mode === 'simulation' ? 'SIM · ' : 'LIVE · '}
-                {slowModeActive ? 'SLOW MODE' : 'NORMAL RATE'}
-              </div>
-            </div>
-
-            {!simStreaming && !hasLiveFrame && (
-              <div className="camera-placeholder">
-                <strong>
-                  {isStreaming
-                    ? `Waiting for first H.264 keyframe (${tello?.videoPacketsPerSec ?? 0} pkt/s on UDP :${tello?.videoPort ?? 11111})`
-                    : 'Camera feed standby'}
-                </strong>
-                <p>
-                  {isStreaming
-                    ? 'Decoding incoming H.264 stream with ffmpeg — video will appear as soon as the first SPS/PPS keyframe arrives.'
-                    : isConnected
-                      ? 'Click Start Stream to enable the camera feed.'
-                      : mode === 'simulation'
-                        ? 'Click Start Sim and Start Stream to preview a live synthetic FPV camera driven by your joystick.'
-                        : 'Connect to the Ryze Tello over Wi-Fi (or switch to Sim) to enable the camera feed and flight controls.'}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="cockpit-command-strip">
-            <button
-              type="button"
-              className="cockpit-btn"
-              disabled={!isConnected}
-              onClick={() => onSendCommand('takeoff')}
+          <div className="button-row">
+            <div
+              className="mode-toggle mode-toggle--cockpit"
+              role="group"
+              aria-label="Cockpit mode"
             >
-              Takeoff
-            </button>
-            <button
-              type="button"
-              className="cockpit-btn"
-              disabled={!isConnected}
-              onClick={() => onSendCommand('land')}
-            >
-              Land
-            </button>
-            <button
-              type="button"
-              className="cockpit-btn cockpit-btn--danger"
-              disabled={!isConnected}
-              onClick={() => onSendCommand('emergency')}
-            >
-              Emergency Stop
-            </button>
-
-            <div className="cockpit-rc-mini mono">
-              <span>L/R {liveAxes.leftRight}</span>
-              <span>F/B {liveAxes.forwardBackward}</span>
-              <span>THR {liveAxes.upDown}</span>
-              <span>YAW {liveAxes.yaw}</span>
-            </div>
-          </div>
-        </section>
-
-        {/* Right Instrument Stack: Artificial Horizon + Essential Telemetry */}
-        <div className="cockpit-sidebar">
-          <section className="cockpit-card">
-            <div className="cockpit-card__header">
-              <div>
-                <h2>Artificial Horizon</h2>
-                <span className="cockpit-sub mono">
-                  {stickPreview
-                    ? 'STICK PREVIEW'
-                    : mode === 'simulation'
-                      ? 'SIMULATION IMU'
-                      : 'TELLO IMU (UDP :8890)'}
-                </span>
-              </div>
               <button
                 type="button"
-                className={`cockpit-btn cockpit-btn--sm ${stickPreview ? 'cockpit-btn--active' : ''}`}
-                onClick={() => setStickPreview((prev) => !prev)}
-                title="Preview the horizon directly from your joystick without taking off"
+                className={`mode-toggle__btn ${mode === 'live' ? 'mode-toggle__btn--active' : ''}`}
+                disabled={isConnected || isConnecting}
+                onClick={() => onSetMode('live')}
               >
-                {stickPreview ? 'Use IMU' : 'Stick Preview'}
+                Live
+              </button>
+              <button
+                type="button"
+                className={`mode-toggle__btn ${mode === 'simulation' ? 'mode-toggle__btn--active mode-toggle__btn--sim' : ''}`}
+                disabled={isConnected || isConnecting}
+                onClick={() => onSetMode('simulation')}
+              >
+                Sim
               </button>
             </div>
 
-            <ArtificialHorizon
-              pitch={pitch}
-              roll={roll}
-              yaw={yaw}
-              isPreview={stickPreview}
-            />
-          </section>
+            {!isConnected ? (
+              <button
+                type="button"
+                className="cockpit-btn cockpit-btn--accent"
+                disabled={isConnecting}
+                onClick={onConnect}
+              >
+                {isConnecting
+                  ? 'Connecting...'
+                  : mode === 'simulation'
+                    ? 'Start Sim'
+                    : 'Connect Tello'}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={`cockpit-btn ${isStreaming ? 'cockpit-btn--active' : 'cockpit-btn--accent'}`}
+                  onClick={() =>
+                    onSendCommand(isStreaming ? 'streamoff' : 'streamon')
+                  }
+                >
+                  {isStreaming ? 'Stop Stream' : 'Start Stream'}
+                </button>
+                <button
+                  type="button"
+                  className="cockpit-btn"
+                  onClick={onDisconnect}
+                >
+                  {mode === 'simulation' ? 'Stop Sim' : 'Disconnect'}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
 
-          <section className="cockpit-card">
-            <div className="cockpit-card__header">
-              <h2>Essential Telemetry</h2>
+        {tello?.lastError && (
+          <div className="alert-error" role="alert">
+            {tello.lastError}
+          </div>
+        )}
+
+        <div className="camera-viewport camera-viewport--wide">
+          <canvas
+            ref={canvasRef}
+            width={640}
+            height={360}
+            className="camera-canvas"
+            aria-label="Ryze Tello live camera feed canvas"
+          />
+          <div className="camera-hud" aria-hidden="true">
+            <div className="camera-hud__corners" />
+            <div className="camera-hud__reticle" />
+            <div className="camera-hud__top-left mono">
+              <span
+                className={`hud-dot ${isStreaming ? 'hud-dot--live' : ''}`}
+              />
+              {simStreaming
+                ? `SIM CAMERA · ${tello?.inAir ? 'AIRBORNE' : 'GROUND'}`
+                : isStreaming
+                  ? hasLiveFrame
+                    ? `LIVE${videoDimensions ? ` ${videoDimensions.width}×${videoDimensions.height}` : ''} · ${tello?.videoFps ?? 0} FPS (${tello?.videoPacketsPerSec ?? 0} pkt/s)`
+                    : `DECODING UDP :${tello?.videoPort ?? 11111} · ${tello?.videoPacketsPerSec ?? 0} pkt/s`
+                  : 'VIDEO STANDBY'}
+            </div>
+            <div className="camera-hud__top-right mono">
+              {mode === 'simulation' ? 'SIM · ' : 'LIVE · '}
+              {slowModeActive ? 'SLOW MODE' : 'NORMAL RATE'}
+            </div>
+          </div>
+
+          {!simStreaming && !hasLiveFrame && (
+            <div className="camera-placeholder">
+              <strong>
+                {isStreaming
+                  ? `Waiting for first H.264 keyframe (${tello?.videoPacketsPerSec ?? 0} pkt/s on UDP :${tello?.videoPort ?? 11111})`
+                  : 'Camera feed standby'}
+              </strong>
+              <p>
+                {isStreaming
+                  ? 'Decoding incoming H.264 stream with ffmpeg — video will appear as soon as the first SPS/PPS keyframe arrives.'
+                  : isConnected
+                    ? 'Click Start Stream to enable the camera feed.'
+                    : mode === 'simulation'
+                      ? 'Click Start Sim and Start Stream to preview a live synthetic FPV camera driven by your joystick.'
+                      : 'Connect to the Ryze Tello over Wi-Fi (or switch to Sim) to enable the camera feed and flight controls.'}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="cockpit-command-strip">
+          <button
+            type="button"
+            className="cockpit-btn"
+            disabled={!isConnected}
+            onClick={() => onSendCommand('takeoff')}
+          >
+            Takeoff
+          </button>
+          <button
+            type="button"
+            className="cockpit-btn"
+            disabled={!isConnected}
+            onClick={() => onSendCommand('land')}
+          >
+            Land
+          </button>
+          <button
+            type="button"
+            className="cockpit-btn cockpit-btn--danger"
+            disabled={!isConnected}
+            onClick={() => onSendCommand('emergency')}
+          >
+            Emergency Stop
+          </button>
+
+          <div className="cockpit-rc-mini mono">
+            <span>L/R {liveAxes.leftRight}</span>
+            <span>F/B {liveAxes.forwardBackward}</span>
+            <span>THR {liveAxes.upDown}</span>
+            <span>YAW {liveAxes.yaw}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Bottom Instrument Panel: Artificial Horizon (left) + Flight Dials & LCD Fuel Gauge (right) */}
+      <div className="cockpit-instruments-row">
+        <section className="cockpit-card cockpit-card--horizon">
+          <div className="cockpit-card__header">
+            <div>
+              <h2>Artificial Horizon</h2>
               <span className="cockpit-sub mono">
-                {mode === 'simulation' ? 'SIM · ' : ''}
+                {stickPreview
+                  ? 'STICK PREVIEW'
+                  : mode === 'simulation'
+                    ? 'SIMULATION IMU'
+                    : 'TELLO IMU (UDP :8890)'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className={`cockpit-btn cockpit-btn--sm ${stickPreview ? 'cockpit-btn--active' : ''}`}
+              onClick={() => setStickPreview((prev) => !prev)}
+              title="Preview the attitude and heading instruments directly from your joystick"
+            >
+              {stickPreview ? 'Use IMU' : 'Stick Preview'}
+            </button>
+          </div>
+
+          <ArtificialHorizon
+            pitch={pitch}
+            roll={roll}
+            isPreview={stickPreview}
+          />
+        </section>
+
+        <section className="cockpit-card cockpit-card--instruments">
+          <div className="cockpit-card__header">
+            <div>
+              <h2>Flight Instruments</h2>
+              <span className="cockpit-sub mono">
+                {mode === 'simulation' ? 'SIMULATION · ' : ''}
                 {tello?.status.toUpperCase() ?? 'OFFLINE'}
               </span>
             </div>
+          </div>
 
-            <div className="cockpit-telemetry-grid">
-              <div className="cockpit-gauge">
-                <span className="cockpit-gauge__label">Battery</span>
-                <span
-                  className={`cockpit-gauge__value mono ${battery != null && battery <= 20 ? 'cockpit-gauge__value--warn' : ''}`}
-                >
-                  {battery != null ? `${battery}%` : '—'}
-                </span>
-              </div>
-              <div className="cockpit-gauge">
-                <span className="cockpit-gauge__label">Height</span>
-                <span className="cockpit-gauge__value mono">
-                  {heightCm != null ? `${heightCm} cm` : '—'}
-                </span>
-              </div>
-              <div className="cockpit-gauge">
-                <span className="cockpit-gauge__label">Temperature</span>
-                <span className="cockpit-gauge__value mono">
-                  {tempC != null ? `${tempC} °C` : '—'}
-                </span>
-              </div>
-              <div className="cockpit-gauge">
-                <span className="cockpit-gauge__label">Flight Time</span>
-                <span className="cockpit-gauge__value mono">
-                  {flightTimeSec != null ? `${flightTimeSec} s` : '—'}
-                </span>
-              </div>
-            </div>
-          </section>
-        </div>
+          <div className="instrument-cluster">
+            <HeadingIndicator yaw={yaw} />
+            <AltimeterDial heightCm={heightCm ?? null} />
+            <EngineTempDial tempC={tempC ?? null} />
+            <BatteryLcdGauge
+              battery={battery ?? null}
+              flightTimeSec={flightTimeSec ?? null}
+              inAir={Boolean(tello?.inAir)}
+            />
+          </div>
+        </section>
       </div>
     </div>
   )
