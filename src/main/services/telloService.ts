@@ -9,6 +9,7 @@ import type {
 const DEFAULT_TELLO_HOST = '192.168.10.1'
 const DEFAULT_COMMAND_PORT = 8889
 const DEFAULT_STATE_PORT = 8890
+const DEFAULT_VIDEO_PORT = 11111
 
 function clampRc(value: number): number {
   return Math.max(-100, Math.min(100, Math.round(value)))
@@ -27,6 +28,8 @@ export class TelloService extends EventEmitter {
     host: DEFAULT_TELLO_HOST,
     commandPort: DEFAULT_COMMAND_PORT,
     statePort: DEFAULT_STATE_PORT,
+    videoPort: DEFAULT_VIDEO_PORT,
+    streaming: false,
     telemetry: {
       battery: null,
       heightCm: null,
@@ -74,6 +77,7 @@ export class TelloService extends EventEmitter {
     // TODO: Close UDP command & state sockets cleanly.
     this.setState({
       status: 'disconnected',
+      streaming: false,
       lastError: null
     })
     this.emitLog('Disconnected from Tello.')
@@ -89,6 +93,11 @@ export class TelloService extends EventEmitter {
     }
 
     // TODO: Transmit UTF-8 command packet via UDP to host:commandPort.
+    if (command === 'streamon') {
+      this.setState({ streaming: true })
+    } else if (command === 'streamoff') {
+      this.setState({ streaming: false })
+    }
     const message = `[stub] Queued command: ${command}`
     this.emitLog(message)
     return { ok: true, message }

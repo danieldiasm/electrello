@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { CockpitView } from './components/CockpitView'
 import { ControllerSetup } from './components/ControllerSetup'
 import { useElectrello } from './hooks/useElectrello'
 import { useGamepad } from './hooks/useGamepad'
 
-type ActiveTab = 'dashboard' | 'controller'
+type ActiveTab = 'dashboard' | 'cockpit' | 'controller'
 
 export function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard')
@@ -41,7 +42,9 @@ export function App() {
       })
 
   return (
-    <div className="app-shell">
+    <div
+      className={`app-shell ${activeTab === 'cockpit' ? 'app-shell--cockpit' : ''}`}
+    >
       <header className="app-header">
         <div>
           <h1>Electrello</h1>
@@ -55,6 +58,13 @@ export function App() {
             onClick={() => setActiveTab('dashboard')}
           >
             Flight Dashboard
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'cockpit' ? 'tab-btn--active' : ''}`}
+            onClick={() => setActiveTab('cockpit')}
+          >
+            Cockpit
           </button>
           <button
             type="button"
@@ -262,6 +272,17 @@ export function App() {
               </ul>
             )}
           </section>
+        </main>
+      ) : activeTab === 'cockpit' ? (
+        <main className="cockpit-main">
+          <CockpitView
+            tello={tello}
+            liveAxes={liveAxes}
+            slowModeActive={gamepad.slowModeActive}
+            onConnect={() => void connectTello()}
+            onDisconnect={() => void disconnectTello()}
+            onSendCommand={(cmd) => void sendCommand(cmd)}
+          />
         </main>
       ) : (
         <main>
