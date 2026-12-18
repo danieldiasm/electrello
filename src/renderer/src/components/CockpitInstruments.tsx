@@ -1286,3 +1286,77 @@ export function ThrottleGauge({
     </div>
   )
 }
+
+export type SwitchLedColor = 'green' | 'amber' | 'cyan'
+
+/**
+ * Square helicopter/aircraft Korry-style illuminated pushbutton with a
+ * centered recessed LED indicator.
+ */
+export function AircraftSwitch({
+  label,
+  subLabel,
+  active,
+  ledColor = 'amber',
+  disabled = false,
+  title,
+  onClick
+}: {
+  label: string
+  subLabel?: string
+  active: boolean
+  ledColor?: SwitchLedColor
+  disabled?: boolean
+  title?: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className={`aircraft-switch ${active ? 'aircraft-switch--on' : ''} aircraft-switch--${ledColor}`}
+      disabled={disabled}
+      title={title}
+      aria-pressed={active}
+      onClick={onClick}
+    >
+      <span className="aircraft-switch__cap">
+        <span className="aircraft-switch__label mono">{label}</span>
+        <span className="aircraft-switch__led" aria-hidden="true" />
+        <span className="aircraft-switch__sub mono">
+          {subLabel ?? (active ? 'ON' : 'OFF')}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+/**
+ * Guarded helicopter / jet Engine-Fire style Emergency Stop switch with
+ * yellow/black hazard striping and glowing crimson backlit push-cap.
+ */
+export function EngineFireSwitch({
+  disabled = false,
+  title = 'Emergency Stop — immediate motor cutoff',
+  onClick
+}: {
+  disabled?: boolean
+  title?: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className="fire-switch"
+      disabled={disabled}
+      title={title}
+      onClick={onClick}
+    >
+      <span className="fire-switch__guard" aria-hidden="true" />
+      <span className="fire-switch__cap">
+        <span className="fire-switch__top mono">EMERG</span>
+        <span className="fire-switch__led" aria-hidden="true" />
+        <span className="fire-switch__bottom mono">CUT</span>
+      </span>
+    </button>
+  )
+}

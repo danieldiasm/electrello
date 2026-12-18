@@ -1496,3 +1496,816 @@ body,
   background: rgba(255, 255, 255, 0.65);
   pointer-events: none;
 }
+
+/* ============================================================================
+ * Helicopter / Aircraft Korry Pushbuttons & Guarded Engine-Fire Switch
+ * ========================================================================== */
+.cockpit-switch-bank {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.aircraft-switch {
+  appearance: none;
+  width: 68px;
+  height: 68px;
+  padding: 5px;
+  border-radius: 7px;
+  border: 2px solid #090e10;
+  background: linear-gradient(145deg, #273136 0%, #101518 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 10px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: stretch;
+  transition:
+    transform 80ms ease,
+    box-shadow 120ms ease,
+    border-color 120ms ease,
+    opacity 120ms ease;
+}
+
+.aircraft-switch:hover:not(:disabled) {
+  border-color: #64748b;
+}
+
+.aircraft-switch:active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.7),
+    0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.aircraft-switch:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.aircraft-switch__cap {
+  flex: 1;
+  border-radius: 4px;
+  border: 1px solid #334047;
+  background: linear-gradient(180deg, #1d2529 0%, #111619 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.12),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 4px;
+}
+
+.aircraft-switch__label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #e2e8f0;
+  line-height: 1;
+}
+
+.aircraft-switch__sub {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  line-height: 1;
+}
+
+/* Centered recessed LED lens */
+.aircraft-switch__led {
+  width: 24px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid #090d0f;
+  background: #1a2125;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.aircraft-switch--green.aircraft-switch--on .aircraft-switch__led {
+  background: radial-gradient(circle at 50% 40%, #dcfce7 0%, #22c55e 55%, #15803d 100%);
+  box-shadow:
+    0 0 8px rgba(34, 197, 94, 0.9),
+    0 0 16px rgba(34, 197, 94, 0.45);
+}
+
+.aircraft-switch--green.aircraft-switch--on .aircraft-switch__sub {
+  color: #86efac;
+}
+
+.aircraft-switch--amber.aircraft-switch--on .aircraft-switch__led {
+  background: radial-gradient(circle at 50% 40%, #fef3c7 0%, #f59e0b 55%, #b45309 100%);
+  box-shadow:
+    0 0 8px rgba(245, 158, 11, 0.95),
+    0 0 16px rgba(245, 158, 11, 0.5);
+}
+
+.aircraft-switch--amber.aircraft-switch--on .aircraft-switch__sub {
+  color: #fcd34d;
+}
+
+.aircraft-switch--cyan.aircraft-switch--on .aircraft-switch__led {
+  background: radial-gradient(circle at 50% 40%, #e0f2fe 0%, #38bdf8 55%, #0369a1 100%);
+  box-shadow:
+    0 0 8px rgba(56, 189, 248, 0.9),
+    0 0 16px rgba(56, 189, 248, 0.45);
+}
+
+.aircraft-switch--cyan.aircraft-switch--on .aircraft-switch__sub {
+  color: #7dd3fc;
+}
+
+/* Night-mode amber engraved legends on aircraft switches */
+.app-shell--cockpit-night .aircraft-switch__label {
+  color: #ffd080;
+  text-shadow: 0 0 6px rgba(255, 176, 32, 0.35);
+}
+
+.app-shell--cockpit-night .aircraft-switch__cap {
+  border-color: #5c3a16;
+  background: linear-gradient(180deg, #1b150e 0%, #100c08 100%);
+}
+
+/* Guarded Engine-Fire Emergency Stop Switch */
+.fire-switch {
+  position: relative;
+  appearance: none;
+  width: 78px;
+  height: 68px;
+  padding: 6px;
+  border-radius: 7px;
+  border: 2px solid #090d0f;
+  background: repeating-linear-gradient(
+    -45deg,
+    #eab308 0px,
+    #eab308 6px,
+    #111827 6px,
+    #111827 12px
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.65),
+    0 4px 12px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: stretch;
+  justify-content: stretch;
+  transition:
+    transform 80ms ease,
+    box-shadow 120ms ease,
+    opacity 120ms ease;
+}
+
+.fire-switch:hover:not(:disabled) {
+  box-shadow:
+    0 0 14px rgba(239, 68, 68, 0.55),
+    0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.fire-switch:active:not(:disabled) {
+  transform: translateY(1.5px);
+}
+
+.fire-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Metallic protective switch-guard rails around the crimson cap */
+.fire-switch__guard {
+  position: absolute;
+  inset: 3px;
+  border-radius: 5px;
+  border: 2px solid rgba(254, 202, 202, 0.38);
+  pointer-events: none;
+}
+
+.fire-switch__cap {
+  flex: 1;
+  border-radius: 4px;
+  border: 1.5px solid #fca5a5;
+  background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 55%, #450a0a 100%);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.3),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.6),
+    0 0 10px rgba(239, 68, 68, 0.5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 4px;
+}
+
+.fire-switch:disabled .fire-switch__cap {
+  background: linear-gradient(180deg, #5c1919 0%, #3a1010 100%);
+  border-color: #7f1d1d;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.fire-switch__top,
+.fire-switch__bottom {
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  color: #fff5f5;
+  line-height: 1;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
+}
+
+.fire-switch__led {
+  width: 30px;
+  height: 7px;
+  border-radius: 2px;
+  border: 1px solid #450a0a;
+  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #fca5a5 40%, #ef4444 100%);
+  box-shadow:
+    0 0 8px rgba(248, 113, 113, 0.95),
+    0 0 16px rgba(239, 68, 68, 0.75);
+}
+
+.fire-switch:disabled .fire-switch__led {
+  background: #2f0d0d;
+  box-shadow: none;
+}
+
+/* ============================================================================
+ * Jane's Combat Sim / Soviet Avionics Controller Calibration Bay
+ * ========================================================================== */
+.avionics-setup {
+  --av-bay-bg: #11171a;
+  --av-bay-inset: #0a0f12;
+  --av-bay-border: #263338;
+  --av-phosphor: #4ade80;
+  --av-phosphor-dim: rgba(74, 222, 128, 0.24);
+  --av-accent: #facc15;
+  --av-text: #e6f2f1;
+  --av-sub: #8ba8a7;
+}
+
+.app-shell--cockpit-night .avionics-setup {
+  --av-bay-bg: #140f09;
+  --av-bay-inset: #0c0804;
+  --av-bay-border: #4a2f12;
+  --av-phosphor: #ffb020;
+  --av-phosphor-dim: rgba(255, 176, 32, 0.25);
+  --av-accent: #ff9800;
+  --av-text: #ffd48a;
+  --av-sub: #b58342;
+}
+
+.av-two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 18px;
+}
+
+.av-selector-bay,
+.av-raw-bay,
+.av-tuning-bay,
+.av-empty-bay {
+  background: var(--av-bay-bg);
+  border: 2px solid #090e10;
+  border-radius: 9px;
+  padding: 14px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.av-empty-bay {
+  min-height: 180px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--av-sub);
+  letter-spacing: 0.04em;
+}
+
+.av-bay-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--av-sub);
+  text-transform: uppercase;
+}
+
+.av-select {
+  background: var(--av-bay-inset);
+  color: var(--av-phosphor);
+  border: 1.5px solid var(--av-bay-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  outline: none;
+}
+
+.av-select:focus {
+  border-color: var(--av-accent);
+}
+
+.av-select option {
+  background: #0e1417;
+  color: #e2e8f0;
+}
+
+.av-select--sm {
+  padding: 5px 8px;
+  font-size: 0.74rem;
+}
+
+.av-spec-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.72rem;
+  color: var(--av-sub);
+  padding-top: 6px;
+  border-top: 1px solid var(--av-bay-border);
+}
+
+/* MFD Vector Scope & Channel Bars */
+.av-mfd-layout {
+  background: var(--av-bay-bg);
+  border: 2px solid #090e10;
+  border-radius: 9px;
+  padding: 14px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6);
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.av-scope-bezel {
+  width: 184px;
+  flex-shrink: 0;
+  padding: 6px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #273136, #0d1215);
+  border: 2px solid #080c0e;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.av-scope-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.av-scope-screen {
+  fill: #07130d;
+  stroke: #1b3c2c;
+  stroke-width: 1.8;
+}
+
+.app-shell--cockpit-night .av-scope-screen {
+  fill: #130b03;
+  stroke: #593510;
+}
+
+.av-scope-grid {
+  fill: none;
+  stroke: var(--av-phosphor-dim);
+  stroke-width: 1;
+}
+
+.av-scope-vector {
+  stroke: var(--av-phosphor);
+  stroke-width: 1.8;
+  opacity: 0.8;
+}
+
+.av-scope-pip-ring {
+  fill: none;
+  stroke: var(--av-phosphor);
+  stroke-width: 1.6;
+}
+
+.av-scope-pip {
+  fill: var(--av-accent);
+}
+
+.av-scope-text {
+  fill: var(--av-phosphor);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.av-mfd-bars {
+  flex: 1;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.av-mfd-channel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.av-mfd-channel__head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--av-sub);
+}
+
+.av-mfd-channel__head strong {
+  color: var(--av-phosphor);
+}
+
+/* Phosphor / Amber avionics bar meters */
+.av-bar {
+  position: relative;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--av-bay-inset);
+  border: 1px solid var(--av-bay-border);
+  overflow: hidden;
+}
+
+.av-bar__center {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--av-phosphor-dim);
+}
+
+.av-bar__fill {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  background: var(--av-phosphor);
+  box-shadow: 0 0 8px var(--av-phosphor-dim);
+  border-radius: 2px;
+}
+
+.av-bar__fill--slider {
+  left: 1px;
+}
+
+/* Status jewel lamps */
+.av-lamp-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.av-lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: var(--av-bay-inset);
+  border: 1px solid var(--av-bay-border);
+  color: var(--av-sub);
+}
+
+.av-lamp__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #334155;
+  border: 1px solid #090d0f;
+}
+
+.av-lamp--green {
+  color: #86efac;
+  border-color: rgba(34, 197, 94, 0.55);
+}
+
+.av-lamp--green .av-lamp__dot {
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+}
+
+.av-lamp--red {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.6);
+}
+
+.av-lamp--red .av-lamp__dot {
+  background: #ef4444;
+  box-shadow: 0 0 8px #ef4444;
+}
+
+.av-lamp--amber {
+  color: #fde68a;
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.av-lamp--amber .av-lamp__dot {
+  background: #f59e0b;
+  box-shadow: 0 0 8px #f59e0b;
+}
+
+/* Raw HID Diagnostics */
+.av-raw-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.av-raw-axes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.av-raw-axis-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+}
+
+.av-raw-axis-id {
+  color: var(--av-sub);
+}
+
+.av-raw-axis-val {
+  text-align: right;
+  color: var(--av-phosphor);
+}
+
+.av-led-matrix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.av-matrix-lamp {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--av-sub);
+  background: radial-gradient(circle at 40% 35%, #1e272b 0%, #0b1012 100%);
+  border: 2px solid #2c383e;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.av-matrix-lamp--on {
+  color: #fff5f5;
+  border-color: #f87171;
+  background: radial-gradient(circle at 40% 35%, #fecaca 0%, #ef4444 50%, #7f1d1d 100%);
+  box-shadow:
+    0 0 10px rgba(239, 68, 68, 0.85),
+    inset 0 1px 2px rgba(255, 255, 255, 0.4);
+}
+
+/* Axis Calibration Matrix & Switch Binding Modules */
+.av-axis-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.av-axis-row {
+  display: grid;
+  grid-template-columns: minmax(210px, 260px) 1fr minmax(145px, 185px);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: var(--av-bay-bg);
+  border: 2px solid #090e10;
+  border-radius: 9px;
+  box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+
+.av-row--learning {
+  border-color: var(--av-accent);
+  box-shadow:
+    0 0 12px rgba(250, 204, 21, 0.35),
+    inset 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+
+.av-axis-title,
+.av-binding-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.av-axis-title strong,
+.av-binding-meta strong {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--av-text);
+}
+
+.av-row-hint {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--av-sub);
+  margin-top: 2px;
+}
+
+.av-ch-tag {
+  flex-shrink: 0;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: var(--av-bay-inset);
+  border: 1px solid var(--av-bay-border);
+  color: var(--av-accent);
+}
+
+.av-ch-tag--danger {
+  border-color: rgba(239, 68, 68, 0.7);
+  background: rgba(127, 29, 29, 0.45);
+  color: #fecaca;
+}
+
+.av-axis-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Compact inline Korry-style backlit toggle / detect pushbutton */
+.av-korry-mini {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 5px;
+  border: 1.5px solid #2f3c42;
+  background: linear-gradient(180deg, #212a2f 0%, #12171a 100%);
+  color: var(--av-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+  transition:
+    transform 80ms ease,
+    border-color 120ms ease,
+    opacity 120ms ease;
+}
+
+.av-korry-mini:hover:not(:disabled) {
+  border-color: var(--av-accent);
+}
+
+.av-korry-mini:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.av-korry-mini:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.av-korry-mini__led {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #1b2429;
+  border: 1px solid #090d0f;
+}
+
+.av-korry-mini--on {
+  border-color: rgba(245, 158, 11, 0.7);
+}
+
+.av-korry-mini--on .av-korry-mini__led {
+  background: #f59e0b;
+  box-shadow: 0 0 7px #f59e0b;
+}
+
+.av-korry-mini--armed {
+  border-color: var(--av-phosphor);
+  color: var(--av-phosphor);
+}
+
+.av-korry-mini--armed .av-korry-mini__led {
+  background: var(--av-phosphor);
+  box-shadow: 0 0 8px var(--av-phosphor);
+  animation: rec-pulse 0.8s ease-in-out infinite;
+}
+
+.av-slider-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--av-bay-inset);
+  border: 1px solid var(--av-bay-border);
+  font-size: 0.7rem;
+  color: var(--av-sub);
+}
+
+.av-slider-field input[type='range'],
+.av-tuning-control input[type='range'] {
+  accent-color: var(--av-accent);
+}
+
+.av-slider-field input[type='range'] {
+  width: 72px;
+}
+
+.av-axis-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.av-meter-readout {
+  font-size: 0.68rem;
+  color: var(--av-sub);
+  text-align: right;
+}
+
+.av-tuning-bay {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.av-tuning-control {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.av-tuning-control input[type='range'] {
+  width: 100%;
+}
+
+.av-bindings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+}
+
+.av-binding-module {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--av-bay-bg);
+  border: 2px solid #090e10;
+  border-radius: 9px;
+  box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+
+.av-binding-module--danger {
+  border-color: rgba(239, 68, 68, 0.6);
+  background: linear-gradient(180deg, rgba(69, 10, 10, 0.35) 0%, var(--av-bay-bg) 100%);
+}
+
+.av-binding-module--pressed {
+  border-color: var(--av-phosphor);
+  box-shadow: 0 0 10px var(--av-phosphor-dim);
+}
+
+.av-binding-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.av-binding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 960px) {
+  .av-axis-row {
+    grid-template-columns: 1fr;
+  }
+}

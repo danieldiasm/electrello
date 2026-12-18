@@ -8,9 +8,11 @@ import type {
   VideoResolution
 } from '@shared/types'
 import {
+  AircraftSwitch,
   AltimeterDial,
   ArtificialHorizon,
   BatteryLcdGauge,
+  EngineFireSwitch,
   EngineTempDial,
   HeadingIndicator,
   SpeedModeIndicator,
@@ -545,30 +547,31 @@ export function CockpitView({
         </div>
 
         <div className="cockpit-command-strip">
-          <button
-            type="button"
-            className="cockpit-btn"
-            disabled={!isConnected}
-            onClick={() => onSendCommand('takeoff')}
-          >
-            Takeoff
-          </button>
-          <button
-            type="button"
-            className="cockpit-btn"
-            disabled={!isConnected}
-            onClick={() => onSendCommand('land')}
-          >
-            Land
-          </button>
-          <button
-            type="button"
-            className="cockpit-btn cockpit-btn--danger"
-            disabled={!isConnected}
-            onClick={() => onSendCommand('emergency')}
-          >
-            Emergency Stop
-          </button>
+          <div className="cockpit-switch-bank">
+            <AircraftSwitch
+              label="TAKE OFF"
+              subLabel={tello?.inAir ? 'AIR' : 'RDY'}
+              ledColor="green"
+              active={Boolean(isConnected && tello?.inAir)}
+              disabled={!isConnected}
+              title="Send takeoff command"
+              onClick={() => onSendCommand('takeoff')}
+            />
+            <AircraftSwitch
+              label="LAND"
+              subLabel={isConnected && !tello?.inAir ? 'GND' : 'DES'}
+              ledColor="cyan"
+              active={Boolean(isConnected && !tello?.inAir)}
+              disabled={!isConnected}
+              title="Send land command"
+              onClick={() => onSendCommand('land')}
+            />
+            <EngineFireSwitch
+              disabled={!isConnected}
+              title="Emergency Stop — immediate motor cutoff"
+              onClick={() => onSendCommand('emergency')}
+            />
+          </div>
 
           <div className="cockpit-rc-mini mono">
             <span>L/R {liveAxes.leftRight}</span>
@@ -579,7 +582,7 @@ export function CockpitView({
         </div>
       </section>
 
-      {/* Unified Flight Instruments Panel: all 6 instruments equal size */}
+      {/* Unified Flight Instruments Panel: all instruments equal size */}
       <section className="cockpit-card cockpit-card--instruments">
         <div className="cockpit-card__header">
           <div>
@@ -592,23 +595,23 @@ export function CockpitView({
                   : `TELLO IMU (UDP :8890) · ${tello?.status.toUpperCase() ?? 'OFFLINE'}`}
             </span>
           </div>
-          <div className="button-row">
-            <button
-              type="button"
-              className={`cockpit-btn cockpit-btn--sm ${nightMode ? 'cockpit-btn--active' : ''}`}
-              onClick={onToggleNightMode}
+          <div className="cockpit-switch-bank">
+            <AircraftSwitch
+              label="NIGHT"
+              subLabel={nightMode ? 'ON' : 'DAY'}
+              ledColor="amber"
+              active={nightMode}
               title="Toggle Night Mode (darker Soviet teal + amber backlit instruments; also mappable to a controller button)"
-            >
-              {nightMode ? 'Night: ON' : 'Night Mode'}
-            </button>
-            <button
-              type="button"
-              className={`cockpit-btn cockpit-btn--sm ${stickPreview ? 'cockpit-btn--active' : ''}`}
-              onClick={() => setStickPreview((prev) => !prev)}
+              onClick={onToggleNightMode}
+            />
+            <AircraftSwitch
+              label="STICK"
+              subLabel={stickPreview ? 'SIM' : 'IMU'}
+              ledColor="cyan"
+              active={stickPreview}
               title="Preview the horizon and heading compass directly from your joystick"
-            >
-              {stickPreview ? 'Use IMU' : 'Stick Preview'}
-            </button>
+              onClick={() => setStickPreview((prev) => !prev)}
+            />
           </div>
         </div>
 

@@ -147,9 +147,12 @@ export function App() {
         yaw: 0
       })
 
+  const useAvionicsTheme =
+    activeTab === 'cockpit' || activeTab === 'controller'
+
   return (
     <div
-      className={`app-shell ${activeTab === 'cockpit' ? 'app-shell--cockpit' : ''} ${activeTab === 'cockpit' && cockpitNightMode ? 'app-shell--cockpit-night' : ''}`}
+      className={`app-shell ${useAvionicsTheme ? 'app-shell--cockpit' : ''} ${useAvionicsTheme && cockpitNightMode ? 'app-shell--cockpit-night' : ''}`}
     >
       <div className="floating-nav-island">
         <nav className="tab-bar tab-bar--island" aria-label="Main sections">
@@ -501,7 +504,7 @@ export function App() {
           />
         </main>
       ) : (
-        <main>
+        <main className="cockpit-main">
           <ControllerSetup
             config={gamepad.config}
             devices={gamepad.devices}
@@ -513,6 +516,8 @@ export function App() {
             slowModeActive={gamepad.slowModeActive}
             slowRotateDirection={gamepad.slowRotateDirection}
             learnTarget={gamepad.learnTarget}
+            nightMode={cockpitNightMode}
+            onToggleNightMode={toggleCockpitNightMode}
             onSelectDevice={gamepad.selectDevice}
             onRefreshDevices={gamepad.refreshDevices}
             onUpdateAxis={gamepad.updateAxisBinding}
