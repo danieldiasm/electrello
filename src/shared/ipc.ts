@@ -7,7 +7,8 @@ import type {
   RcControlInput,
   TelloCommand,
   TelloMode,
-  TelloState
+  TelloState,
+  VideoResolution
 } from './types'
 
 export const IPC_CHANNELS = {
@@ -16,6 +17,10 @@ export const IPC_CHANNELS = {
   TELLO_GET_STATE: 'tello:get-state',
   TELLO_SET_MODE: 'tello:set-mode',
   TELLO_SET_INTERFACE: 'tello:set-interface',
+  TELLO_SET_VIDEO_RESOLUTION: 'tello:set-video-resolution',
+  TELLO_START_RECORDING: 'tello:start-recording',
+  TELLO_STOP_RECORDING: 'tello:stop-recording',
+  TELLO_TAKE_PHOTO: 'tello:take-photo',
   TELLO_CONNECT: 'tello:connect',
   TELLO_DISCONNECT: 'tello:disconnect',
   TELLO_SEND_COMMAND: 'tello:send-command',
@@ -44,6 +49,10 @@ export interface ElectrelloApi {
       localAddress: string | null,
       interfaceName?: string | null
     ) => Promise<TelloState>
+    setVideoResolution: (resolution: VideoResolution) => Promise<TelloState>
+    startRecording: () => Promise<CommandResult>
+    stopRecording: () => Promise<CommandResult>
+    takePhoto: (fallbackJpeg?: Uint8Array) => Promise<CommandResult>
     connect: () => Promise<CommandResult>
     disconnect: () => Promise<CommandResult>
     sendCommand: (command: TelloCommand) => Promise<CommandResult>

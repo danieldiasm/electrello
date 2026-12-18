@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
 import { EventEmitter } from 'events'
 import ffmpegStaticPath from 'ffmpeg-static'
+import type { VideoResolution } from '@shared/types'
 
 const JPEG_SOI = Buffer.from([0xff, 0xd8])
 const JPEG_EOI = Buffer.from([0xff, 0xd9])
@@ -35,6 +36,18 @@ function findSpsOffset(packet: Buffer): number {
   return -1
 }
 
+function buildVideoFilter(resolution: VideoResolution): string {
+  switch (resolution) {
+    case '640x480':
+      return 'scale=640:480,format=yuvj420p'
+    case '480x360':
+      return 'scale=480:360,format=yuvj420p'
+    case '960x720':
+    default:
+      return 'format=yuvj420p'
+  }
+}
+
 /**
  * Decodes Ryze Tello's raw Annex-B H.264 UDP stream (port 11111) into discrete
  * JPEG frames using `ffmpeg-static`.
@@ -52,8 +65,10 @@ export class H264Decoder extends EventEmitter {
   private syncedToSps = false
   private preSpsFrames = 0
   private emittedFirstFrame = false
+  private resolution: VideoResolution = '960x720'
 
-  start(): void {
+  start(resolution: VideoResolution = this.resolution): void {
+    this.resolution = resolution
     if (this.running) return
 
     const binary = resolveFfmpegPath()
@@ -78,7 +93,7 @@ export class H264Decoder extends EventEmitter {
       '-fps_mode',
       'passthrough',
       '-vf',
-      'format=yuvj420p',
+      buildVideoFilter(this.resolution),
       '-f',
       'mjpeg',
       '-q:v',
@@ -137,9 +152,9 @@ export class H264Decoder extends EventEmitter {
     })
   }
 
-  restart(): void {
+  restart(resolution: VideoResolution = this.resolution): void {
     this.stop()
-    this.start()
+    this.start(resolution)
   }
 
   pushPacket(packet: Buffer): void {

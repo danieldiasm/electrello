@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CockpitView } from './components/CockpitView'
 import { ControllerSetup } from './components/ControllerSetup'
 import { useElectrello } from './hooks/useElectrello'
@@ -46,19 +46,82 @@ export function App() {
     connectTello,
     disconnectTello,
     sendCommand,
+    setVideoResolution,
+    startRecording,
+    stopRecording,
+    takePhoto,
     refreshNetworkInterfaces,
     selectNetworkInterface
   } = useElectrello()
+
+  const [photoFlashSeq, setPhotoFlashSeq] = useState(0)
+  const [mediaNotice, setMediaNotice] = useState<string | null>(null)
+  const mediaNoticeTimerRef = useRef<number | null>(null)
+  const simSnapshotGetterRef = useRef<(() => Promise<Uint8Array | null>) | null>(
+    null
+  )
+
+  const showMediaNotice = useCallback((message: string) => {
+    setMediaNotice(message)
+    if (mediaNoticeTimerRef.current !== null) {
+      window.clearTimeout(mediaNoticeTimerRef.current)
+    }
+    mediaNoticeTimerRef.current = window.setTimeout(() => {
+      setMediaNotice(null)
+      mediaNoticeTimerRef.current = null
+    }, 3500)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (mediaNoticeTimerRef.current !== null) {
+        window.clearTimeout(mediaNoticeTimerRef.current)
+      }
+    }
+  }, [])
 
   const isConnected = tello?.status === 'connected'
   const isConnecting = tello?.status === 'connecting'
   const telloMode = tello?.mode ?? 'live'
   const isStreaming = Boolean(tello?.streaming)
+  const isRecording = Boolean(tello?.recording)
 
   const toggleStream = useCallback(() => {
     if (!isConnected) return
     void sendCommand(isStreaming ? 'streamoff' : 'streamon')
   }, [isConnected, isStreaming, sendCommand])
+
+  const toggleRecord = useCallback(async () => {
+    if (!isConnected) return
+    const result = isRecording
+      ? await stopRecording()
+      : await startRecording()
+    showMediaNotice(result.message)
+  }, [isConnected, isRecording, startRecording, stopRecording, showMediaNotice])
+
+  const handleTakePhoto = useCallback(async () => {
+    if (!isConnected || !isStreaming) {
+      showMediaNotice('Start the video feed before taking a photo.')
+      return
+    }
+    let fallback: Uint8Array | undefined
+    if (telloMode === 'simulation' && simSnapshotGetterRef.current) {
+      const bytes = await simSnapshotGetterRef.current()
+      if (bytes) fallback = bytes
+    }
+    const result = await takePhoto(fallback)
+    if (result.ok) {
+      setPhotoFlashSeq((n) => n + 1)
+    }
+    showMediaNotice(result.message)
+  }, [isConnected, isStreaming, telloMode, takePhoto, showMediaNotice])
+
+  const registerSimSnapshotGetter = useCallback(
+    (getter: (() => Promise<Uint8Array | null>) | null) => {
+      simSnapshotGetterRef.current = getter
+    },
+    []
+  )
 
   const gamepad = useGamepad({
     telloConnected: isConnected,
@@ -66,6 +129,8 @@ export function App() {
       void sendCommand(cmd)
     },
     onToggleStream: toggleStream,
+    onToggleRecord: () => void toggleRecord(),
+    onTakePhoto: () => void handleTakePhoto(),
     onToggleNightMode: toggleCockpitNightMode
   })
 
@@ -422,8 +487,14 @@ export function App() {
             throttleMode={gamepad.config.axes.upDown.mode}
             slowModeActive={gamepad.slowModeActive}
             nightMode={cockpitNightMode}
+            photoFlashSeq={photoFlashSeq}
+            mediaNotice={mediaNotice}
             onToggleNightMode={toggleCockpitNightMode}
             onSetMode={(mode) => void setTelloMode(mode)}
+            onSetVideoResolution={(res) => void setVideoResolution(res)}
+            onToggleRecord={() => void toggleRecord()}
+            onTakePhoto={() => void handleTakePhoto()}
+            onRegisterSimSnapshotGetter={registerSimSnapshotGetter}
             onConnect={() => void connectTello()}
             onDisconnect={() => void disconnectTello()}
             onSendCommand={(cmd) => void sendCommand(cmd)}

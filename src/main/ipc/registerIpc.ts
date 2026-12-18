@@ -7,7 +7,8 @@ import type {
   RcControlInput,
   TelloCommand,
   TelloMode,
-  TelloState
+  TelloState,
+  VideoResolution
 } from '@shared/types'
 import { JoystickService } from '../services/joystickService'
 import { listNetworkInterfaces } from '../services/networkService'
@@ -67,6 +68,22 @@ export function registerIpcHandlers({
     (_event, localAddress: string | null, interfaceName?: string | null) =>
       telloService.setInterface(localAddress, interfaceName ?? null)
   )
+  ipcMain.handle(
+    IPC_CHANNELS.TELLO_SET_VIDEO_RESOLUTION,
+    (_event, resolution: VideoResolution) =>
+      telloService.setVideoResolution(resolution)
+  )
+  ipcMain.handle(IPC_CHANNELS.TELLO_START_RECORDING, () =>
+    telloService.startRecording()
+  )
+  ipcMain.handle(IPC_CHANNELS.TELLO_STOP_RECORDING, () =>
+    telloService.stopRecording()
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.TELLO_TAKE_PHOTO,
+    (_event, fallbackJpeg?: Uint8Array) =>
+      telloService.takePhoto(fallbackJpeg)
+  )
   ipcMain.handle(IPC_CHANNELS.TELLO_CONNECT, () => telloService.connect())
   ipcMain.handle(IPC_CHANNELS.TELLO_DISCONNECT, () => telloService.disconnect())
   ipcMain.handle(
@@ -120,6 +137,10 @@ export function registerIpcHandlers({
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_GET_STATE)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_MODE)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_INTERFACE)
+    ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_VIDEO_RESOLUTION)
+    ipcMain.removeHandler(IPC_CHANNELS.TELLO_START_RECORDING)
+    ipcMain.removeHandler(IPC_CHANNELS.TELLO_STOP_RECORDING)
+    ipcMain.removeHandler(IPC_CHANNELS.TELLO_TAKE_PHOTO)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_CONNECT)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_DISCONNECT)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_SEND_COMMAND)

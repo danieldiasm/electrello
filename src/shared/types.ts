@@ -2,6 +2,8 @@ export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'er
 
 export type TelloMode = 'live' | 'simulation'
 
+export type VideoResolution = '960x720' | '640x480' | '480x360'
+
 export interface TelloTelemetry {
   battery: number | null
   heightCm: number | null
@@ -31,6 +33,8 @@ export interface TelloState {
   localAddress: string | null
   interfaceName: string | null
   streaming: boolean
+  videoResolution: VideoResolution
+  recording: boolean
   videoPacketsPerSec: number
   videoFps: number
   inAir: boolean
@@ -70,6 +74,8 @@ export type ButtonActionKey =
   | 'rotateRightSlow'
   | 'slowMode'
   | 'toggleStream'
+  | 'toggleRecord'
+  | 'takePhoto'
   | 'toggleNightMode'
   | 'takeoff'
   | 'land'
@@ -80,6 +86,8 @@ export interface ButtonBindings {
   rotateRightSlow: number | null
   slowMode: number | null
   toggleStream: number | null
+  toggleRecord: number | null
+  takePhoto: number | null
   toggleNightMode: number | null
   takeoff: number | null
   land: number | null

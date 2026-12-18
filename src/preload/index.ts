@@ -6,7 +6,8 @@ import type {
   RcControlInput,
   TelloCommand,
   TelloMode,
-  TelloState
+  TelloState,
+  VideoResolution
 } from '@shared/types'
 
 const api: ElectrelloApi = {
@@ -27,6 +28,13 @@ const api: ElectrelloApi = {
         localAddress,
         interfaceName ?? null
       ),
+    setVideoResolution: (resolution: VideoResolution) =>
+      ipcRenderer.invoke(IPC_CHANNELS.TELLO_SET_VIDEO_RESOLUTION, resolution),
+    startRecording: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.TELLO_START_RECORDING),
+    stopRecording: () => ipcRenderer.invoke(IPC_CHANNELS.TELLO_STOP_RECORDING),
+    takePhoto: (fallbackJpeg?: Uint8Array) =>
+      ipcRenderer.invoke(IPC_CHANNELS.TELLO_TAKE_PHOTO, fallbackJpeg),
     connect: () => ipcRenderer.invoke(IPC_CHANNELS.TELLO_CONNECT),
     disconnect: () => ipcRenderer.invoke(IPC_CHANNELS.TELLO_DISCONNECT),
     sendCommand: (command: TelloCommand) =>

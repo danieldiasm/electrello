@@ -1415,3 +1415,84 @@ body,
 .lcd-screen--night .lcd-footer {
   border-top-color: rgba(255, 176, 32, 0.28);
 }
+
+/* Cockpit Resolution Select, REC Indicator, and Photo Shutter Flash */
+.cockpit-select {
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.cockpit-select option {
+  background: #141b1e;
+  color: #f8fafc;
+}
+
+.cockpit-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cockpit-btn--rec {
+  background: rgba(185, 28, 28, 0.55);
+  border-color: #ef4444;
+  color: #fecaca;
+}
+
+.hud-rec-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 8px;
+  margin-right: 4px;
+  border-right: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f87171;
+  font-weight: 700;
+}
+
+.hud-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 8px #ef4444;
+  animation: rec-pulse 1s ease-in-out infinite;
+}
+
+@keyframes rec-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.camera-hud__notice {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 28px);
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: rgba(10, 15, 18, 0.85);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fef08a;
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camera-shutter-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.65);
+  pointer-events: none;
+}

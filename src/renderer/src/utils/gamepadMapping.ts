@@ -51,6 +51,8 @@ export const DEFAULT_CONTROLLER_CONFIG: ControllerConfig = {
     rotateRightSlow: null,
     slowMode: null,
     toggleStream: null,
+    toggleRecord: null,
+    takePhoto: null,
     toggleNightMode: null,
     takeoff: null,
     land: null,
@@ -99,7 +101,8 @@ export interface ComputedRcResult {
 export function computeRcInput(
   rawAxes: readonly number[],
   pressedButtons: readonly boolean[],
-  config: ControllerConfig
+  config: ControllerConfig,
+  slowModeActive: boolean
 ): ComputedRcResult {
   const axisKeys: RcAxisKey[] = ['leftRight', 'forwardBackward', 'upDown', 'yaw']
   const rc: RcControlInput = { ...ZERO_RC }
@@ -109,10 +112,6 @@ export function computeRcInput(
     const raw = binding.axisIndex !== null ? rawAxes[binding.axisIndex] : undefined
     rc[key] = mapAxisValue(raw, binding)
   }
-
-  const slowModeActive =
-    config.buttons.slowMode !== null &&
-    Boolean(pressedButtons[config.buttons.slowMode])
 
   if (slowModeActive) {
     const scale = clamp(config.slowModeScale, 0.1, 0.8)

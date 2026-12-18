@@ -1,14 +1,19 @@
 import dgram from 'dgram'
 import { EventEmitter } from 'events'
+import { promises as fs } from 'fs'
+import { join } from 'path'
+import { app } from 'electron'
 import type {
   CommandResult,
   RcControlInput,
   TelloCommand,
   TelloMode,
   TelloState,
-  TelloTelemetry
+  TelloTelemetry,
+  VideoResolution
 } from '@shared/types'
 import { H264Decoder } from './h264Decoder'
+import { VideoRecorder } from './videoRecorder'
 
 const DEFAULT_TELLO_HOST = '192.168.10.1'
 const DEFAULT_COMMAND_PORT = 8889
@@ -44,6 +49,12 @@ function clamp(value: number, min: number, max: number): number {
 
 function clampRc(value: number): number {
   return clamp(Math.round(value), -100, 100)
+}
+
+function formatMediaTimestamp(): string {
+  const now = new Date()
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
 }
 
 function wrapAngle180(deg: number): number {
@@ -145,6 +156,8 @@ export class TelloService extends EventEmitter {
     localAddress: null,
     interfaceName: null,
     streaming: false,
+    videoResolution: '960x720',
+    recording: false,
     videoPacketsPerSec: 0,
     videoFps: 0,
     inAir: false,
@@ -157,6 +170,8 @@ export class TelloService extends EventEmitter {
   private stateSocket: dgram.Socket | null = null
   private videoSocket: dgram.Socket | null = null
   private videoDecoder: H264Decoder | null = null
+  private videoRecorder: VideoRecorder | null = null
+  private lastVideoFrame: Buffer | null = null
   private pendingCommand: PendingCommand | null = null
   private keepaliveTimer: NodeJS.Timeout | null = null
   private videoStatsTimer: NodeJS.Timeout | null = null
@@ -196,6 +211,7 @@ export class TelloService extends EventEmitter {
       mode,
       status: 'disconnected',
       streaming: false,
+      recording: false,
       videoPacketsPerSec: 0,
       videoFps: 0,
       inAir: false,
@@ -228,6 +244,124 @@ export class TelloService extends EventEmitter {
     return this.getState()
   }
 
+  async setVideoResolution(resolution: VideoResolution): Promise<TelloState> {
+    if (this.state.videoResolution === resolution) {
+      return this.getState()
+    }
+
+    if (this.state.recording) {
+      await this.stopRecording()
+    }
+
+    this.setState({ videoResolution: resolution })
+    this.emitLog(`Video output resolution set to ${resolution}.`)
+
+    if (this.state.mode === 'live' && this.state.streaming && this.videoDecoder) {
+      this.videoDecoder.restart(resolution)
+    }
+
+    return this.getState()
+  }
+
+  async startRecording(): Promise<CommandResult> {
+    if (this.state.recording) {
+      return { ok: true, message: 'Recording already active.' }
+    }
+    if (this.state.status !== 'connected' || !this.state.streaming) {
+      const message = 'Start the video stream before recording.'
+      this.emitLog(message)
+      return { ok: false, message }
+    }
+    if (this.state.mode !== 'live') {
+      const message = 'MP4 video recording is available in Live mode.'
+      this.emitLog(message)
+      return { ok: false, message }
+    }
+
+    try {
+      const dir = join(app.getPath('videos'), 'Electrello')
+      await fs.mkdir(dir, { recursive: true })
+      const outputPath = join(
+        dir,
+        `electrello-${formatMediaTimestamp()}-${this.state.videoResolution}.mp4`
+      )
+
+      const recorder = new VideoRecorder()
+      recorder.on('log', (msg: string) => this.emitLog(msg))
+      recorder.start(outputPath)
+      this.videoRecorder = recorder
+
+      if (this.lastVideoFrame) {
+        recorder.pushFrame(this.lastVideoFrame)
+      }
+
+      this.setState({ recording: true })
+      this.emitLog(`Recording started -> ${outputPath}`)
+      return { ok: true, message: `Recording to ${outputPath}` }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      this.emitLog(`Failed to start recording: ${message}`)
+      return { ok: false, message }
+    }
+  }
+
+  async stopRecording(): Promise<CommandResult> {
+    const recorder = this.videoRecorder
+    this.videoRecorder = null
+
+    if (!recorder) {
+      if (this.state.recording) {
+        this.setState({ recording: false })
+      }
+      return { ok: true, message: 'Not recording.' }
+    }
+
+    this.setState({ recording: false })
+    const { path: savedPath, frames } = await recorder.stop()
+    recorder.removeAllListeners()
+
+    if (savedPath) {
+      const message = `Saved recording (${frames} frames): ${savedPath}`
+      this.emitLog(message)
+      return { ok: true, message }
+    }
+
+    return { ok: true, message: 'Recording stopped.' }
+  }
+
+  async takePhoto(fallbackJpeg?: Uint8Array): Promise<CommandResult> {
+    const jpeg =
+      this.state.mode === 'live'
+        ? this.lastVideoFrame
+        : fallbackJpeg
+          ? Buffer.from(fallbackJpeg)
+          : null
+
+    if (!jpeg || jpeg.length === 0) {
+      const message =
+        'No video frame available yet — start the video feed before taking a photo.'
+      this.emitLog(message)
+      return { ok: false, message }
+    }
+
+    try {
+      const dir = join(app.getPath('pictures'), 'Electrello')
+      await fs.mkdir(dir, { recursive: true })
+      const outputPath = join(
+        dir,
+        `electrello-${formatMediaTimestamp()}.jpg`
+      )
+      await fs.writeFile(outputPath, jpeg)
+      const message = `Photo saved: ${outputPath}`
+      this.emitLog(message)
+      return { ok: true, message }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      this.emitLog(`Failed to save photo: ${message}`)
+      return { ok: false, message }
+    }
+  }
+
   async connect(): Promise<CommandResult> {
     if (this.state.status === 'connected') {
       return { ok: true, message: 'Already connected.' }
@@ -247,6 +381,10 @@ export class TelloService extends EventEmitter {
     const wasConnected = this.state.status !== 'disconnected'
     const wasLive = this.state.mode === 'live'
 
+    if (this.state.recording) {
+      await this.stopRecording()
+    }
+
     if (wasLive && this.state.status === 'connected' && this.state.streaming) {
       // Best-effort streamoff before closing sockets.
       this.sendRawUdp('streamoff')
@@ -258,6 +396,7 @@ export class TelloService extends EventEmitter {
     this.setState({
       status: 'disconnected',
       streaming: false,
+      recording: false,
       videoPacketsPerSec: 0,
       videoFps: 0,
       inAir: false,
@@ -477,12 +616,14 @@ export class TelloService extends EventEmitter {
     this.videoDecoder = decoder
     decoder.on('frame', (jpeg: Buffer) => {
       this.videoFramesInWindow += 1
+      this.lastVideoFrame = jpeg
+      this.videoRecorder?.pushFrame(jpeg)
       this.emit('video-frame', new Uint8Array(jpeg))
     })
     decoder.on('log', (message: string) => {
       this.emitLog(message)
     })
-    decoder.start()
+    decoder.start(this.state.videoResolution)
 
     sock.on('message', (msg) => {
       this.videoPacketsInWindow += 1
@@ -546,6 +687,9 @@ export class TelloService extends EventEmitter {
       clearInterval(this.videoStatsTimer)
       this.videoStatsTimer = null
     }
+    if (this.videoRecorder) {
+      void this.stopRecording()
+    }
     if (this.videoDecoder) {
       this.videoDecoder.stop()
       this.videoDecoder.removeAllListeners()
@@ -553,6 +697,7 @@ export class TelloService extends EventEmitter {
     }
     closeSocketQuietly(this.videoSocket)
     this.videoSocket = null
+    this.lastVideoFrame = null
     this.videoPacketsInWindow = 0
     this.videoFramesInWindow = 0
     this.videoStallSeconds = 0
@@ -641,8 +786,16 @@ export class TelloService extends EventEmitter {
       } else if (!ok && command === 'streamon') {
         this.stopVideoListener()
       } else if (ok && command === 'streamoff') {
+        if (this.state.recording) {
+          await this.stopRecording()
+        }
         this.stopVideoListener()
-        this.setState({ streaming: false, videoPacketsPerSec: 0, videoFps: 0 })
+        this.setState({
+          streaming: false,
+          recording: false,
+          videoPacketsPerSec: 0,
+          videoFps: 0
+        })
       } else if (ok && command === 'takeoff') {
         this.setState({ inAir: true })
       } else if (ok && command === 'land') {
