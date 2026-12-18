@@ -4,7 +4,8 @@ import type {
   RcControlInput,
   TelloCommand,
   TelloMode,
-  TelloState
+  TelloState,
+  VideoResolution
 } from '@shared/types'
 import {
   AltimeterDial,
@@ -22,11 +23,36 @@ interface CockpitViewProps {
   throttleMode: AxisInputMode
   slowModeActive: boolean
   nightMode: boolean
+  photoFlashSeq: number
+  mediaNotice: string | null
   onToggleNightMode: () => void
   onSetMode: (mode: TelloMode) => void
+  onSetVideoResolution: (resolution: VideoResolution) => void
+  onToggleRecord: () => void
+  onTakePhoto: () => void
+  onRegisterSimSnapshotGetter: (
+    getter: (() => Promise<Uint8Array | null>) | null
+  ) => void
   onConnect: () => void
   onDisconnect: () => void
   onSendCommand: (command: TelloCommand) => void
+}
+
+const VIDEO_HEIGHT_STORAGE_KEY = 'electrello.videoHeightPx.v1'
+const DEFAULT_VIDEO_HEIGHT = 300
+const MIN_VIDEO_HEIGHT = 180
+const MAX_VIDEO_HEIGHT = 540
+
+function loadVideoHeight(): number {
+  try {
+    const raw = Number(window.localStorage.getItem(VIDEO_HEIGHT_STORAGE_KEY))
+    if (!Number.isNaN(raw) && raw >= MIN_VIDEO_HEIGHT && raw <= MAX_VIDEO_HEIGHT) {
+      return raw
+    }
+  } catch {
+    // Ignore storage issues.
+  }
+  return DEFAULT_VIDEO_HEIGHT
 }
 
 export function CockpitView({
@@ -35,19 +61,75 @@ export function CockpitView({
   throttleMode,
   slowModeActive,
   nightMode,
+  photoFlashSeq,
+  mediaNotice,
   onToggleNightMode,
   onSetMode,
+  onSetVideoResolution,
+  onToggleRecord,
+  onTakePhoto,
+  onRegisterSimSnapshotGetter,
   onConnect,
   onDisconnect,
   onSendCommand
 }: CockpitViewProps) {
   const [stickPreview, setStickPreview] = useState(false)
+  const [videoHeightPx, setVideoHeightPx] = useState<number>(() =>
+    loadVideoHeight()
+  )
   const [hasLiveFrame, setHasLiveFrame] = useState(false)
+  const [shutterFlash, setShutterFlash] = useState(false)
+  const [recSeconds, setRecSeconds] = useState(0)
   const [videoDimensions, setVideoDimensions] = useState<{
     width: number
     height: number
   } | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  const isRecording = Boolean(tello?.recording)
+
+  useEffect(() => {
+    if (photoFlashSeq === 0) return
+    setShutterFlash(true)
+    const timer = window.setTimeout(() => setShutterFlash(false), 180)
+    return () => window.clearTimeout(timer)
+  }, [photoFlashSeq])
+
+  useEffect(() => {
+    if (!isRecording) {
+      setRecSeconds(0)
+      return
+    }
+    setRecSeconds(0)
+    const iv = window.setInterval(() => {
+      setRecSeconds((s) => s + 1)
+    }, 1000)
+    return () => window.clearInterval(iv)
+  }, [isRecording])
+
+  useEffect(() => {
+    onRegisterSimSnapshotGetter(async () => {
+      const canvas = canvasRef.current
+      if (!canvas) return null
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/jpeg', 0.9)
+      )
+      if (!blob) return null
+      return new Uint8Array(await blob.arrayBuffer())
+    })
+    return () => onRegisterSimSnapshotGetter(null)
+  }, [onRegisterSimSnapshotGetter])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        VIDEO_HEIGHT_STORAGE_KEY,
+        String(videoHeightPx)
+      )
+    } catch {
+      // Ignore storage issues.
+    }
+  }, [videoHeightPx])
 
   const mode: TelloMode = tello?.mode ?? 'live'
   const isConnected = tello?.status === 'connected'
@@ -271,6 +353,41 @@ export function CockpitView({
           </div>
 
           <div className="button-row">
+            <label
+              className="video-size-control"
+              title="Output resolution for decoded video feed, photos, and MP4 recordings (Tello transmits 960x720 over Wi-Fi)"
+            >
+              <span className="mono">Res</span>
+              <select
+                className="cockpit-select mono"
+                aria-label="Video feed resolution"
+                disabled={isRecording}
+                value={tello?.videoResolution ?? '960x720'}
+                onChange={(e) =>
+                  onSetVideoResolution(e.target.value as VideoResolution)
+                }
+              >
+                <option value="960x720">960×720 (Native)</option>
+                <option value="640x480">640×480</option>
+                <option value="480x360">480×360</option>
+              </select>
+            </label>
+
+            <label
+              className="video-size-control"
+              title="Adjust optical video feed height"
+            >
+              <span className="mono">Size {videoHeightPx}px</span>
+              <input
+                type="range"
+                min={MIN_VIDEO_HEIGHT}
+                max={MAX_VIDEO_HEIGHT}
+                step={20}
+                value={videoHeightPx}
+                onChange={(e) => setVideoHeightPx(Number(e.target.value))}
+              />
+            </label>
+
             <div
               className="mode-toggle mode-toggle--cockpit"
               role="group"
@@ -320,6 +437,30 @@ export function CockpitView({
                 </button>
                 <button
                   type="button"
+                  className={`cockpit-btn ${isRecording ? 'cockpit-btn--rec' : ''}`}
+                  disabled={!isStreaming || mode !== 'live'}
+                  title={
+                    mode !== 'live'
+                      ? 'MP4 video recording is available in Live mode'
+                      : isRecording
+                        ? 'Stop recording MP4'
+                        : 'Start recording MP4 to Videos/Electrello'
+                  }
+                  onClick={onToggleRecord}
+                >
+                  {isRecording ? '■ Stop Rec' : '● Rec'}
+                </button>
+                <button
+                  type="button"
+                  className="cockpit-btn"
+                  disabled={!isStreaming}
+                  title="Capture JPEG photo to Pictures/Electrello"
+                  onClick={onTakePhoto}
+                >
+                  Photo
+                </button>
+                <button
+                  type="button"
                   className="cockpit-btn"
                   onClick={onDisconnect}
                 >
@@ -336,7 +477,10 @@ export function CockpitView({
           </div>
         )}
 
-        <div className="camera-viewport camera-viewport--wide">
+        <div
+          className="camera-viewport camera-viewport--wide"
+          style={{ height: `${videoHeightPx}px` }}
+        >
           <canvas
             ref={canvasRef}
             width={640}
@@ -360,10 +504,25 @@ export function CockpitView({
                   : 'VIDEO STANDBY'}
             </div>
             <div className="camera-hud__top-right mono">
-              {mode === 'simulation' ? 'SIM · ' : 'LIVE · '}
-              {slowModeActive ? 'SLOW MODE' : 'NORMAL RATE'}
+              {isRecording && (
+                <span className="hud-rec-badge">
+                  <span className="hud-rec-dot" />
+                  REC {String(Math.floor(recSeconds / 60)).padStart(2, '0')}:
+                  {String(recSeconds % 60).padStart(2, '0')}
+                </span>
+              )}
+              <span>
+                {mode === 'simulation' ? 'SIM · ' : 'LIVE · '}
+                {slowModeActive ? 'SLOW MODE' : 'NORMAL RATE'}
+              </span>
             </div>
+            {mediaNotice && (
+              <div className="camera-hud__notice mono">{mediaNotice}</div>
+            )}
           </div>
+          {shutterFlash && (
+            <div className="camera-shutter-flash" aria-hidden="true" />
+          )}
 
           {!simStreaming && !hasLiveFrame && (
             <div className="camera-placeholder">

@@ -31,6 +31,9 @@ export interface RawButtonSnapshot {
 interface UseGamepadOptions {
   telloConnected: boolean
   onFlightCommand?: (command: TelloCommand) => void
+  onToggleStream?: () => void
+  onToggleRecord?: () => void
+  onTakePhoto?: () => void
   onToggleNightMode?: () => void
 }
 
@@ -77,6 +80,9 @@ function devicesEqual(
 export function useGamepad({
   telloConnected,
   onFlightCommand,
+  onToggleStream,
+  onToggleRecord,
+  onTakePhoto,
   onToggleNightMode
 }: UseGamepadOptions) {
   const [config, setConfig] = useState<ControllerConfig>(() =>
@@ -105,8 +111,20 @@ export function useGamepad({
   const onFlightCommandRef = useRef(onFlightCommand)
   onFlightCommandRef.current = onFlightCommand
 
+  const onToggleStreamRef = useRef(onToggleStream)
+  onToggleStreamRef.current = onToggleStream
+
+  const onToggleRecordRef = useRef(onToggleRecord)
+  onToggleRecordRef.current = onToggleRecord
+
+  const onTakePhotoRef = useRef(onTakePhoto)
+  onTakePhotoRef.current = onTakePhoto
+
   const onToggleNightModeRef = useRef(onToggleNightMode)
   onToggleNightModeRef.current = onToggleNightMode
+
+  const slowModeActiveRef = useRef(slowModeActive)
+  slowModeActiveRef.current = slowModeActive
 
   const learnTargetRef = useRef<LearnTarget>(learnTarget)
   learnTargetRef.current = learnTarget
@@ -202,6 +220,11 @@ export function useGamepad({
     setLearnTarget({ kind: 'button', key })
   }, [])
 
+  const toggleSlowMode = useCallback(() => {
+    slowModeActiveRef.current = !slowModeActiveRef.current
+    setSlowModeActive(slowModeActiveRef.current)
+  }, [])
+
   const cancelLearn = useCallback(() => {
     setLearnTarget(null)
   }, [])
@@ -270,7 +293,6 @@ export function useGamepad({
         setRawAxes((prev) => (prev.length === 0 ? prev : []))
         setRawButtons((prev) => (prev.length === 0 ? prev : []))
         setMappedRc((prev) => (rcEquals(prev, ZERO_RC) ? prev : ZERO_RC))
-        setSlowModeActive((prev) => (prev ? false : prev))
         setSlowRotateDirection((prev) => (prev === 0 ? prev : 0))
 
         if (lastSyncedConnectedRef.current !== false) {
@@ -361,6 +383,23 @@ export function useGamepad({
             onFlightCommandRef.current?.(cmd)
           }
         }
+        const slowIdx = cfgButtons.slowMode
+        if (slowIdx !== null && pressedFlags[slowIdx] && !prevButtons[slowIdx]) {
+          slowModeActiveRef.current = !slowModeActiveRef.current
+          setSlowModeActive(slowModeActiveRef.current)
+        }
+        const streamIdx = cfgButtons.toggleStream
+        if (streamIdx !== null && pressedFlags[streamIdx] && !prevButtons[streamIdx]) {
+          onToggleStreamRef.current?.()
+        }
+        const recordIdx = cfgButtons.toggleRecord
+        if (recordIdx !== null && pressedFlags[recordIdx] && !prevButtons[recordIdx]) {
+          onToggleRecordRef.current?.()
+        }
+        const photoIdx = cfgButtons.takePhoto
+        if (photoIdx !== null && pressedFlags[photoIdx] && !prevButtons[photoIdx]) {
+          onTakePhotoRef.current?.()
+        }
         const nightIdx = cfgButtons.toggleNightMode
         if (nightIdx !== null && pressedFlags[nightIdx] && !prevButtons[nightIdx]) {
           onToggleNightModeRef.current?.()
@@ -369,13 +408,16 @@ export function useGamepad({
 
       prevPressedButtonsRef.current = pressedFlags
 
-      const { rc, slowModeActive: slowActive, slowRotateDirection: slowDir } =
-        computeRcInput(axes, pressedFlags, configRef.current)
+      const { rc, slowRotateDirection: slowDir } = computeRcInput(
+        axes,
+        pressedFlags,
+        configRef.current,
+        slowModeActiveRef.current
+      )
 
       setRawAxes(axes)
       setRawButtons(buttons)
       setMappedRc((prev) => (rcEquals(prev, rc) ? prev : rc))
-      setSlowModeActive((prev) => (prev === slowActive ? prev : slowActive))
       setSlowRotateDirection((prev) => (prev === slowDir ? prev : slowDir))
 
       // Sync joystick state to main process at ~20Hz or on connection/neutral changes.
@@ -439,6 +481,7 @@ export function useGamepad({
     updateButtonBinding,
     updateTuning,
     resetConfig,
+    toggleSlowMode,
     startLearnAxis,
     startLearnButton,
     cancelLearn

@@ -77,8 +77,23 @@ const BUTTON_METADATA: Array<{
   },
   {
     key: 'slowMode',
-    label: 'Precision / Slow Mode',
-    hint: 'Hold to scale down all stick axes'
+    label: 'Normal / Slow Mode (Toggle)',
+    hint: 'Press to switch between Normal (green) and Slow (red) rate'
+  },
+  {
+    key: 'toggleStream',
+    label: 'Start / Stop Video Feed',
+    hint: 'Press to toggle camera stream on or off'
+  },
+  {
+    key: 'toggleRecord',
+    label: 'Start / Stop Recording',
+    hint: 'Press to record live video feed to MP4'
+  },
+  {
+    key: 'takePhoto',
+    label: 'Take Photo',
+    hint: 'Press to snap a JPEG picture from the video feed'
   },
   {
     key: 'toggleNightMode',
