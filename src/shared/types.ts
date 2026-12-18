@@ -15,6 +15,8 @@ export interface TelloState {
   host: string
   commandPort: number
   statePort: number
+  videoPort: number
+  streaming: boolean
   telemetry: TelloTelemetry
   lastError: string | null
 }
