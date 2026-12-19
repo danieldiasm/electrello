@@ -50,6 +50,8 @@ mac:
   artifactName: '${productName}-${version}-mac-${arch}.${ext}'
 
 linux:
+  maintainer: danieldiasm <daniel_diasm@hotmail.com>
+  syncDesktopName: true
   category: Utility
   target:
     - target: AppImage
