@@ -7,12 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- Cross-platform packaging configuration via `electron-builder` (`electron-builder.yml`) with `asarUnpack` support for `ffmpeg-static` (Windows NSIS/portable, Linux AppImage/deb, macOS dmg/zip).
-- Automated GitHub Actions release pipeline (`.github/workflows/release.yml`) triggered on `v*` tags (and manual `workflow_dispatch` dry runs), generating `SHA256SUMS.txt` and extracting release notes directly from `CHANGELOG.md`.
-- Project `CHANGELOG.md` documenting release history.
-
-## [0.1.0] - 2026-12-18
+## [1.0.0] - 2026-12-19
 
 ### Added
 - **Electron + React + TypeScript foundation** built with `electron-vite`, sandboxed renderer (`contextIsolation: true`, `sandbox: true`), strict CSP, and typed `window.electrello` IPC bridge.
@@ -31,9 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Customizations Tab (Cockpit Audio Warning System):**
   - Six bundled royalty-free aviation `.wav` alerts (`low-battery.wav`, `high-temp.wav`, `bank-angle.wav`, `crash-impact.wav`, `rec-toggle.wav`, `photo-shutter.wav`) with looping telemetry warnings, accelerometer G-force crash detection (`agx`/`agy`/`agz`), configurable thresholds, per-cue ON/OFF toggles, native file browser for custom local `.wav`/`.mp3`/`.ogg` files, and instant **TEST** preview.
 - **Floating Top Tab Island** keeping navigation accessible while scrolling.
+- **Cross-Platform Packaging & GitHub Actions Release Pipeline:**
+  - `electron-builder` configuration (`electron-builder.yml`) with `asarUnpack` for `ffmpeg-static` targeting Windows (`NSIS` + portable `.exe`), Linux (`AppImage` + `.deb`), and macOS (`dmg` + `zip`).
+  - Automated `.github/workflows/release.yml` workflow triggered on `v*` tags (and `workflow_dispatch`), generating `SHA256SUMS.txt` and publishing release notes from `CHANGELOG.md`.
 
 ### Security
 - Upgraded `electron` to `^45.8.1` and `electron-vite` to `^6.0.0` (with `postinstall` running `install-electron`), resolving upstream Electron and `extract-zip` advisories.
 
-[Unreleased]: https://github.com/danieldiasm/electrello/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/danieldiasm/electrello/releases/tag/v0.1.0
+[Unreleased]: https://github.com/danieldiasm/electrello/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/danieldiasm/electrello/releases/tag/v1.0.0

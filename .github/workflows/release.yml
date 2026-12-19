@@ -95,7 +95,7 @@ jobs:
 
           awk -v ver="$VERSION" '
             $0 ~ "^## \\[" ver "\\]" { found=1; next }
-            found && $0 ~ "^## \\[" { exit }
+            found && ($0 ~ "^## \\[" || $0 ~ "^\\[") { exit }
             found { print }
           ' CHANGELOG.md > "$NOTES_FILE"
 

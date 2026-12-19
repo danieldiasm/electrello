@@ -35,10 +35,10 @@ npm run package:mac   # Build macOS .dmg + .zip in dist/
 Releases are automated via [.github/workflows/release.yml](.github/workflows/release.yml):
 
 1. Update the version in `package.json` and move items under `## [Unreleased]` to `## [x.y.z] - YYYY-MM-DD` in [CHANGELOG.md](CHANGELOG.md).
-2. Commit and push to `main`.
+2. Commit and push to `master`.
 3. Create and push a matching semver tag:
    ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag v1.0.0
+   git push origin v1.0.0
    ```
 4. GitHub Actions builds Windows, Linux, and macOS packages, computes `SHA256SUMS.txt`, extracts release notes from `CHANGELOG.md`, and publishes the GitHub Release.
