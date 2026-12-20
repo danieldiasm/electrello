@@ -1,6 +1,6 @@
 {
   "name": "electrello",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "An Electron Application to Control Ryze Tello using a Joystick",
   "author": {
     "name": "danieldiasm",

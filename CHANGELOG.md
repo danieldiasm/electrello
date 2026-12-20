@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
+### Added
+- **Cockpit Overhead-Panel Switchboard:** Grouped all cockpit Korry pushbuttons and the guarded Engine Fire switch into a single full-width top row divided by painted schematic panel boxes (`FLIGHT CTRL`, `COCKPIT`, `OPTICAL / REC`, `ENGINE / CUT`).
+- **SMPTE Color Bars Standby & Faded CRT Filter (`CRT FX`):** Added a 3-tier broadcast SMPTE color-bar test pattern when the optical feed is in standby/no-signal, plus a toggleable faded CRT scanline/phosphor filter (`CRT FX`, persisted in `localStorage`).
+- **Quartz-Orange Telemetry OSD Burn-In (`REC OSD` & `PIC OSD`):** Added independent Korry toggles to burn a 90s camera quartz-orange telemetry & date/time stamp (`BAT`, `ALT`, `TMP`, `HDG`, `P/R` + `'YY MM DD  HH:MM:SS`) into recorded `.mp4` videos and captured `.jpg` photos via `ffmpeg` `drawtext`, with a live preview on the viewport while recording.
+- **About Tab:** Added a dedicated avionics-styled **About** tab (after **Customizations**) featuring the airframe/software data plate (version, author, date, runtime versions, repository link), **GNU GPL v3.0** license notice, and fair open-source credits for all libraries and tools used.
+
+### Changed
+- **Cockpit Two-Column Layout:** Moved the optical camera feed to the left column (retaining the adjustable `Size` slider and `Res` selector) and the 6 equal-sized flight instruments to the right column underneath the top master switchboard.
+- **Normal / Precision Speed Rate Switch (`RATE`):** Converted the standalone Speed Rate dial into a square Korry pushbutton in the `FLIGHT CTRL` group with a centered LED (glowing **green** for Normal, **red** for Precision/Slow) synced with the controller toggle.
+
 ## [1.0.0] - 2026-12-19
 
 ### Added
@@ -33,5 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 - Upgraded `electron` to `^45.8.1` and `electron-vite` to `^6.0.0` (with `postinstall` running `install-electron`), resolving upstream Electron and `extract-zip` advisories.
 
-[Unreleased]: https://github.com/danieldiasm/electrello/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/danieldiasm/electrello/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/danieldiasm/electrello/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/danieldiasm/electrello/releases/tag/v1.0.0
