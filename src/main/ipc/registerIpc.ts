@@ -150,6 +150,16 @@ export function registerIpcHandlers({
     (_event, resolution: VideoResolution) =>
       telloService.setVideoResolution(resolution)
   )
+  ipcMain.handle(
+    IPC_CHANNELS.TELLO_SET_RECORD_OSD,
+    (_event, enabled: boolean) =>
+      telloService.setRecordTelemetryOverlay(enabled)
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.TELLO_SET_PHOTO_OSD,
+    (_event, enabled: boolean) =>
+      telloService.setPhotoTelemetryOverlay(enabled)
+  )
   ipcMain.handle(IPC_CHANNELS.TELLO_START_RECORDING, () =>
     telloService.startRecording()
   )
@@ -217,6 +227,8 @@ export function registerIpcHandlers({
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_MODE)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_INTERFACE)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_VIDEO_RESOLUTION)
+    ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_RECORD_OSD)
+    ipcMain.removeHandler(IPC_CHANNELS.TELLO_SET_PHOTO_OSD)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_START_RECORDING)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_STOP_RECORDING)
     ipcMain.removeHandler(IPC_CHANNELS.TELLO_TAKE_PHOTO)

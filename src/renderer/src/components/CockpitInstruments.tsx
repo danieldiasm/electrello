@@ -1287,7 +1287,7 @@ export function ThrottleGauge({
   )
 }
 
-export type SwitchLedColor = 'green' | 'amber' | 'cyan'
+export type SwitchLedColor = 'green' | 'red' | 'amber' | 'cyan'
 
 /**
  * Square helicopter/aircraft Korry-style illuminated pushbutton with a

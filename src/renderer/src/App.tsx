@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AboutView } from './components/AboutView'
 import { CockpitView } from './components/CockpitView'
 import { ControllerSetup } from './components/ControllerSetup'
 import { CustomizationsView } from './components/CustomizationsView'
@@ -7,7 +8,12 @@ import { useAudioAlerts } from './hooks/useAudioAlerts'
 import { useElectrello } from './hooks/useElectrello'
 import { useGamepad } from './hooks/useGamepad'
 
-type ActiveTab = 'dashboard' | 'cockpit' | 'controller' | 'customizations'
+type ActiveTab =
+  | 'dashboard'
+  | 'cockpit'
+  | 'controller'
+  | 'customizations'
+  | 'about'
 const NIGHT_MODE_STORAGE_KEY = 'electrello.cockpitNightMode.v1'
 
 function loadNightMode(): boolean {
@@ -50,6 +56,8 @@ export function App() {
     disconnectTello,
     sendCommand,
     setVideoResolution,
+    setRecordTelemetryOverlay,
+    setPhotoTelemetryOverlay,
     startRecording,
     stopRecording,
     takePhoto,
@@ -172,7 +180,8 @@ export function App() {
   const useAvionicsTheme =
     activeTab === 'cockpit' ||
     activeTab === 'controller' ||
-    activeTab === 'customizations'
+    activeTab === 'customizations' ||
+    activeTab === 'about'
 
   return (
     <div
@@ -210,6 +219,13 @@ export function App() {
             onClick={() => setActiveTab('customizations')}
           >
             Customizations
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'about' ? 'tab-btn--active' : ''}`}
+            onClick={() => setActiveTab('about')}
+          >
+            About
           </button>
         </nav>
       </div>
@@ -275,7 +291,18 @@ export function App() {
             nightMode={cockpitNightMode}
             photoFlashSeq={photoFlashSeq}
             mediaNotice={mediaNotice}
+            onToggleSlowMode={gamepad.toggleSlowMode}
             onToggleNightMode={toggleCockpitNightMode}
+            onToggleRecordOsd={() =>
+              void setRecordTelemetryOverlay(
+                !(tello?.recordTelemetryOverlay ?? true)
+              )
+            }
+            onTogglePhotoOsd={() =>
+              void setPhotoTelemetryOverlay(
+                !(tello?.photoTelemetryOverlay ?? true)
+              )
+            }
             onSetMode={(mode) => void setTelloMode(mode)}
             onSetVideoResolution={(res) => void setVideoResolution(res)}
             onToggleRecord={() => void toggleRecord()}
@@ -312,7 +339,7 @@ export function App() {
             onCancelLearn={gamepad.cancelLearn}
           />
         </main>
-      ) : (
+      ) : activeTab === 'customizations' ? (
         <main className="cockpit-main">
           <CustomizationsView
             config={audioAlerts.config}
@@ -328,6 +355,14 @@ export function App() {
             onPickAudioFile={(key) => void audioAlerts.pickAudioFile(key)}
             onTestCue={(key) => void audioAlerts.testCue(key)}
             onResetAudioConfig={audioAlerts.resetAudioConfig}
+          />
+        </main>
+      ) : (
+        <main className="cockpit-main">
+          <AboutView
+            appInfo={appInfo}
+            nightMode={cockpitNightMode}
+            onToggleNightMode={toggleCockpitNightMode}
           />
         </main>
       )}

@@ -35,6 +35,10 @@ const api: ElectrelloApi = {
       ),
     setVideoResolution: (resolution: VideoResolution) =>
       ipcRenderer.invoke(IPC_CHANNELS.TELLO_SET_VIDEO_RESOLUTION, resolution),
+    setRecordTelemetryOverlay: (enabled: boolean) =>
+      ipcRenderer.invoke(IPC_CHANNELS.TELLO_SET_RECORD_OSD, enabled),
+    setPhotoTelemetryOverlay: (enabled: boolean) =>
+      ipcRenderer.invoke(IPC_CHANNELS.TELLO_SET_PHOTO_OSD, enabled),
     startRecording: () =>
       ipcRenderer.invoke(IPC_CHANNELS.TELLO_START_RECORDING),
     stopRecording: () => ipcRenderer.invoke(IPC_CHANNELS.TELLO_STOP_RECORDING),

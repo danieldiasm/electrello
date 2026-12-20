@@ -21,6 +21,8 @@ export const IPC_CHANNELS = {
   TELLO_SET_MODE: 'tello:set-mode',
   TELLO_SET_INTERFACE: 'tello:set-interface',
   TELLO_SET_VIDEO_RESOLUTION: 'tello:set-video-resolution',
+  TELLO_SET_RECORD_OSD: 'tello:set-record-osd',
+  TELLO_SET_PHOTO_OSD: 'tello:set-photo-osd',
   TELLO_START_RECORDING: 'tello:start-recording',
   TELLO_STOP_RECORDING: 'tello:stop-recording',
   TELLO_TAKE_PHOTO: 'tello:take-photo',
@@ -57,6 +59,8 @@ export interface ElectrelloApi {
       interfaceName?: string | null
     ) => Promise<TelloState>
     setVideoResolution: (resolution: VideoResolution) => Promise<TelloState>
+    setRecordTelemetryOverlay: (enabled: boolean) => Promise<TelloState>
+    setPhotoTelemetryOverlay: (enabled: boolean) => Promise<TelloState>
     startRecording: () => Promise<CommandResult>
     stopRecording: () => Promise<CommandResult>
     takePhoto: (fallbackJpeg?: Uint8Array) => Promise<CommandResult>

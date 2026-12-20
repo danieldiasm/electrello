@@ -37,6 +37,8 @@ export interface TelloState {
   streaming: boolean
   videoResolution: VideoResolution
   recording: boolean
+  recordTelemetryOverlay: boolean
+  photoTelemetryOverlay: boolean
   videoPacketsPerSec: number
   videoFps: number
   inAir: boolean

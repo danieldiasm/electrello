@@ -13,6 +13,27 @@ import type {
 const MAX_LOGS = 50
 const INTERFACE_STORAGE_KEY = 'electrello.telloInterfaceName.v1'
 const VIDEO_RES_STORAGE_KEY = 'electrello.videoResolution.v1'
+const RECORD_OSD_STORAGE_KEY = 'electrello.recordTelemetryOverlay.v1'
+const PHOTO_OSD_STORAGE_KEY = 'electrello.photoTelemetryOverlay.v1'
+
+function loadSavedBoolean(key: string): boolean | null {
+  try {
+    const val = window.localStorage.getItem(key)
+    if (val === 'true') return true
+    if (val === 'false') return false
+  } catch {
+    // Ignore storage issues.
+  }
+  return null
+}
+
+function saveBoolean(key: string, enabled: boolean): void {
+  try {
+    window.localStorage.setItem(key, String(enabled))
+  } catch {
+    // Ignore storage issues.
+  }
+}
 
 function loadSavedVideoResolution(): VideoResolution | null {
   try {
@@ -101,6 +122,27 @@ export function useElectrello() {
             if (mounted) setTello(updated)
           })
       }
+
+      const savedOsd = loadSavedBoolean(RECORD_OSD_STORAGE_KEY)
+      if (savedOsd !== null && savedOsd !== telloState.recordTelemetryOverlay) {
+        void window.electrello.tello
+          .setRecordTelemetryOverlay(savedOsd)
+          .then((updated) => {
+            if (mounted) setTello(updated)
+          })
+      }
+
+      const savedPhotoOsd = loadSavedBoolean(PHOTO_OSD_STORAGE_KEY)
+      if (
+        savedPhotoOsd !== null &&
+        savedPhotoOsd !== telloState.photoTelemetryOverlay
+      ) {
+        void window.electrello.tello
+          .setPhotoTelemetryOverlay(savedPhotoOsd)
+          .then((updated) => {
+            if (mounted) setTello(updated)
+          })
+      }
     })
 
     const unsubTello = window.electrello.tello.onStateChange(setTello)
@@ -136,6 +178,24 @@ export function useElectrello() {
   const setVideoResolution = useCallback(async (resolution: VideoResolution) => {
     saveVideoResolution(resolution)
     const updated = await window.electrello.tello.setVideoResolution(resolution)
+    setTello(updated)
+    return updated
+  }, [])
+
+  const setRecordTelemetryOverlay = useCallback(async (enabled: boolean) => {
+    saveBoolean(RECORD_OSD_STORAGE_KEY, enabled)
+    const updated = await window.electrello.tello.setRecordTelemetryOverlay(
+      enabled
+    )
+    setTello(updated)
+    return updated
+  }, [])
+
+  const setPhotoTelemetryOverlay = useCallback(async (enabled: boolean) => {
+    saveBoolean(PHOTO_OSD_STORAGE_KEY, enabled)
+    const updated = await window.electrello.tello.setPhotoTelemetryOverlay(
+      enabled
+    )
     setTello(updated)
     return updated
   }, [])
@@ -180,6 +240,8 @@ export function useElectrello() {
     disconnectTello,
     sendCommand,
     setVideoResolution,
+    setRecordTelemetryOverlay,
+    setPhotoTelemetryOverlay,
     startRecording,
     stopRecording,
     takePhoto,

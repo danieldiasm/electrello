@@ -13,7 +13,7 @@ import type {
   VideoResolution
 } from '@shared/types'
 import { H264Decoder } from './h264Decoder'
-import { VideoRecorder } from './videoRecorder'
+import { burnOsdOnJpeg, VideoRecorder } from './videoRecorder'
 
 const DEFAULT_TELLO_HOST = '192.168.10.1'
 const DEFAULT_COMMAND_PORT = 8889
@@ -56,6 +56,28 @@ function formatMediaTimestamp(): string {
   const now = new Date()
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+}
+
+function formatRecordingOsdStamp(telemetry: TelloTelemetry): string {
+  const now = new Date()
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  const yy = String(now.getFullYear()).slice(-2)
+  const dateStamp = `'${yy} ${pad(now.getMonth() + 1)} ${pad(now.getDate())}  ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+
+  const bat = telemetry.battery != null ? `${telemetry.battery}%` : '--%'
+  const alt =
+    telemetry.heightCm != null
+      ? `${(telemetry.heightCm / 100).toFixed(1)}M`
+      : '---M'
+  const tmp = telemetry.tempC != null ? `${telemetry.tempC}C` : '--C'
+  const hdg = String(((Math.round(telemetry.yaw) % 360) + 360) % 360).padStart(
+    3,
+    '0'
+  )
+  const p = `${telemetry.pitch >= 0 ? '+' : ''}${Math.round(telemetry.pitch)}`
+  const r = `${telemetry.roll >= 0 ? '+' : ''}${Math.round(telemetry.roll)}`
+
+  return `BAT ${bat}  ALT ${alt}  TMP ${tmp}  HDG ${hdg}  P${p} R${r}\n${dateStamp}`
 }
 
 function wrapAngle180(deg: number): number {
@@ -170,6 +192,8 @@ export class TelloService extends EventEmitter {
     streaming: false,
     videoResolution: '960x720',
     recording: false,
+    recordTelemetryOverlay: true,
+    photoTelemetryOverlay: true,
     videoPacketsPerSec: 0,
     videoFps: 0,
     inAir: false,
@@ -183,6 +207,7 @@ export class TelloService extends EventEmitter {
   private videoSocket: dgram.Socket | null = null
   private videoDecoder: H264Decoder | null = null
   private videoRecorder: VideoRecorder | null = null
+  private recorderOsdTimer: NodeJS.Timeout | null = null
   private lastVideoFrame: Buffer | null = null
   private pendingCommand: PendingCommand | null = null
   private keepaliveTimer: NodeJS.Timeout | null = null
@@ -276,6 +301,32 @@ export class TelloService extends EventEmitter {
     return this.getState()
   }
 
+  setRecordTelemetryOverlay(enabled: boolean): TelloState {
+    if (this.state.recordTelemetryOverlay === enabled) {
+      return this.getState()
+    }
+    this.setState({ recordTelemetryOverlay: enabled })
+    this.emitLog(
+      enabled
+        ? 'Recording telemetry OSD burn-in enabled (quartz orange).'
+        : 'Recording telemetry OSD burn-in disabled.'
+    )
+    return this.getState()
+  }
+
+  setPhotoTelemetryOverlay(enabled: boolean): TelloState {
+    if (this.state.photoTelemetryOverlay === enabled) {
+      return this.getState()
+    }
+    this.setState({ photoTelemetryOverlay: enabled })
+    this.emitLog(
+      enabled
+        ? 'Photo telemetry OSD burn-in enabled (quartz orange).'
+        : 'Photo telemetry OSD burn-in disabled.'
+    )
+    return this.getState()
+  }
+
   async startRecording(): Promise<CommandResult> {
     if (this.state.recording) {
       return { ok: true, message: 'Recording already active.' }
@@ -299,17 +350,34 @@ export class TelloService extends EventEmitter {
         `electrello-${formatMediaTimestamp()}-${this.state.videoResolution}.mp4`
       )
 
+      const burnTelemetry = this.state.recordTelemetryOverlay
       const recorder = new VideoRecorder()
       recorder.on('log', (msg: string) => this.emitLog(msg))
-      recorder.start(outputPath)
+      recorder.start(outputPath, {
+        burnTelemetry,
+        initialTelemetryText: burnTelemetry
+          ? formatRecordingOsdStamp(this.state.telemetry)
+          : undefined
+      })
       this.videoRecorder = recorder
+
+      if (burnTelemetry) {
+        if (this.recorderOsdTimer) clearInterval(this.recorderOsdTimer)
+        this.recorderOsdTimer = setInterval(() => {
+          this.videoRecorder?.updateTelemetryText(
+            formatRecordingOsdStamp(this.state.telemetry)
+          )
+        }, 250)
+      }
 
       if (this.lastVideoFrame) {
         recorder.pushFrame(this.lastVideoFrame)
       }
 
       this.setState({ recording: true })
-      this.emitLog(`Recording started -> ${outputPath}`)
+      this.emitLog(
+        `Recording started${burnTelemetry ? ' (with telemetry OSD)' : ''} -> ${outputPath}`
+      )
       return { ok: true, message: `Recording to ${outputPath}` }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
@@ -319,6 +387,10 @@ export class TelloService extends EventEmitter {
   }
 
   async stopRecording(): Promise<CommandResult> {
+    if (this.recorderOsdTimer) {
+      clearInterval(this.recorderOsdTimer)
+      this.recorderOsdTimer = null
+    }
     const recorder = this.videoRecorder
     this.videoRecorder = null
 
@@ -364,8 +436,11 @@ export class TelloService extends EventEmitter {
         dir,
         `electrello-${formatMediaTimestamp()}.jpg`
       )
-      await fs.writeFile(outputPath, jpeg)
-      const message = `Photo saved: ${outputPath}`
+      const outputBytes = this.state.photoTelemetryOverlay
+        ? await burnOsdOnJpeg(jpeg, formatRecordingOsdStamp(this.state.telemetry))
+        : jpeg
+      await fs.writeFile(outputPath, outputBytes)
+      const message = `Photo saved${this.state.photoTelemetryOverlay ? ' (with OSD)' : ''}: ${outputPath}`
       this.emitLog(message)
       return { ok: true, message }
     } catch (err) {

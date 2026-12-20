@@ -15,7 +15,6 @@ import {
   EngineFireSwitch,
   EngineTempDial,
   HeadingIndicator,
-  SpeedModeIndicator,
   ThrottleGauge
 } from './CockpitInstruments'
 
@@ -27,7 +26,10 @@ interface CockpitViewProps {
   nightMode: boolean
   photoFlashSeq: number
   mediaNotice: string | null
+  onToggleSlowMode: () => void
   onToggleNightMode: () => void
+  onToggleRecordOsd: () => void
+  onTogglePhotoOsd: () => void
   onSetMode: (mode: TelloMode) => void
   onSetVideoResolution: (resolution: VideoResolution) => void
   onToggleRecord: () => void
@@ -41,9 +43,26 @@ interface CockpitViewProps {
 }
 
 const VIDEO_HEIGHT_STORAGE_KEY = 'electrello.videoHeightPx.v1'
+const CRT_EFFECT_STORAGE_KEY = 'electrello.crtEffect.v1'
 const DEFAULT_VIDEO_HEIGHT = 300
 const MIN_VIDEO_HEIGHT = 180
 const MAX_VIDEO_HEIGHT = 540
+
+function loadCrtEffect(): boolean {
+  try {
+    const val = window.localStorage.getItem(CRT_EFFECT_STORAGE_KEY)
+    if (val === 'false') return false
+  } catch {
+    // Ignore storage issues.
+  }
+  return true
+}
+
+function formatQuartzDateStamp(date: Date): string {
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  const yy = String(date.getFullYear()).slice(-2)
+  return `'${yy} ${pad(date.getMonth() + 1)} ${pad(date.getDate())}  ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
 
 function loadVideoHeight(): number {
   try {
@@ -65,7 +84,10 @@ export function CockpitView({
   nightMode,
   photoFlashSeq,
   mediaNotice,
+  onToggleSlowMode,
   onToggleNightMode,
+  onToggleRecordOsd,
+  onTogglePhotoOsd,
   onSetMode,
   onSetVideoResolution,
   onToggleRecord,
@@ -76,12 +98,14 @@ export function CockpitView({
   onSendCommand
 }: CockpitViewProps) {
   const [stickPreview, setStickPreview] = useState(false)
+  const [crtEnabled, setCrtEnabled] = useState<boolean>(() => loadCrtEffect())
   const [videoHeightPx, setVideoHeightPx] = useState<number>(() =>
     loadVideoHeight()
   )
   const [hasLiveFrame, setHasLiveFrame] = useState(false)
   const [shutterFlash, setShutterFlash] = useState(false)
   const [recSeconds, setRecSeconds] = useState(0)
+  const [osdClock, setOsdClock] = useState<Date>(() => new Date())
   const [videoDimensions, setVideoDimensions] = useState<{
     width: number
     height: number
@@ -89,6 +113,16 @@ export function CockpitView({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   const isRecording = Boolean(tello?.recording)
+  const recordOsdEnabled = tello?.recordTelemetryOverlay ?? true
+  const photoOsdEnabled = tello?.photoTelemetryOverlay ?? true
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CRT_EFFECT_STORAGE_KEY, String(crtEnabled))
+    } catch {
+      // Ignore storage issues.
+    }
+  }, [crtEnabled])
 
   useEffect(() => {
     if (photoFlashSeq === 0) return
@@ -103,8 +137,10 @@ export function CockpitView({
       return
     }
     setRecSeconds(0)
+    setOsdClock(new Date())
     const iv = window.setInterval(() => {
       setRecSeconds((s) => s + 1)
+      setOsdClock(new Date())
     }, 1000)
     return () => window.clearInterval(iv)
   }, [isRecording])
@@ -340,10 +376,137 @@ export function CockpitView({
     return () => window.cancelAnimationFrame(rafId)
   }, [simStreaming, liveStreaming])
 
+  const headingDisplay = String(((Math.round(yaw) % 360) + 360) % 360).padStart(
+    3,
+    '0'
+  )
+  const recTelemetryLine = `BAT ${battery != null ? `${battery}%` : '--%'}  ALT ${heightCm != null ? `${(heightCm / 100).toFixed(1)}M` : '---M'}  TMP ${tempC != null ? `${tempC}C` : '--C'}  HDG ${headingDisplay}  P${pitch >= 0 ? '+' : ''}${Math.round(pitch)} R${roll >= 0 ? '+' : ''}${Math.round(roll)}`
+
   return (
     <div className="cockpit-panel">
-      {/* Full-width Optical Camera Feed */}
-      <section className="cockpit-card cockpit-card--camera">
+      {/* Full-width Overhead-Panel Master Switchboard with schematic groups */}
+      <section className="cockpit-card cockpit-card--controls overhead-panel">
+        <div className="overhead-panel__row">
+          <div className="overhead-groups">
+            <fieldset className="overhead-group">
+              <legend className="overhead-group__title mono">
+                FLIGHT CTRL
+              </legend>
+              <div className="cockpit-switch-bank">
+                <AircraftSwitch
+                  label="TAKE OFF"
+                  subLabel={tello?.inAir ? 'AIR' : 'RDY'}
+                  ledColor="green"
+                  active={Boolean(isConnected && tello?.inAir)}
+                  disabled={!isConnected}
+                  title="Send takeoff command"
+                  onClick={() => onSendCommand('takeoff')}
+                />
+                <AircraftSwitch
+                  label="LAND"
+                  subLabel={isConnected && !tello?.inAir ? 'GND' : 'DES'}
+                  ledColor="cyan"
+                  active={Boolean(isConnected && !tello?.inAir)}
+                  disabled={!isConnected}
+                  title="Send land command"
+                  onClick={() => onSendCommand('land')}
+                />
+                <AircraftSwitch
+                  label="RATE"
+                  subLabel={slowModeActive ? 'SLOW' : 'NORM'}
+                  ledColor={slowModeActive ? 'red' : 'green'}
+                  active={true}
+                  title="Toggle Normal (green) / Precision Slow (red) flight rate"
+                  onClick={onToggleSlowMode}
+                />
+              </div>
+            </fieldset>
+
+            <fieldset className="overhead-group">
+              <legend className="overhead-group__title mono">COCKPIT</legend>
+              <div className="cockpit-switch-bank">
+                <AircraftSwitch
+                  label="NIGHT"
+                  subLabel={nightMode ? 'ON' : 'DAY'}
+                  ledColor="amber"
+                  active={nightMode}
+                  title="Toggle Night Mode (darker Soviet teal + amber backlit instruments; also mappable to a controller button)"
+                  onClick={onToggleNightMode}
+                />
+                <AircraftSwitch
+                  label="STICK"
+                  subLabel={stickPreview ? 'SIM' : 'IMU'}
+                  ledColor="cyan"
+                  active={stickPreview}
+                  title="Preview the horizon and heading compass directly from your joystick"
+                  onClick={() => setStickPreview((prev) => !prev)}
+                />
+              </div>
+            </fieldset>
+
+            <fieldset className="overhead-group">
+              <legend className="overhead-group__title mono">
+                OPTICAL / REC
+              </legend>
+              <div className="cockpit-switch-bank">
+                <AircraftSwitch
+                  label="CRT FX"
+                  subLabel={crtEnabled ? 'ON' : 'OFF'}
+                  ledColor="amber"
+                  active={crtEnabled}
+                  title="Toggle faded CRT scanline & phosphor filter on optical feed"
+                  onClick={() => setCrtEnabled((prev) => !prev)}
+                />
+                <AircraftSwitch
+                  label="REC OSD"
+                  subLabel={recordOsdEnabled ? 'ON' : 'OFF'}
+                  ledColor="amber"
+                  active={recordOsdEnabled}
+                  disabled={isRecording}
+                  title={
+                    isRecording
+                      ? 'Stop recording before toggling telemetry burn-in'
+                      : 'Toggle orange quartz date/telemetry burn-in on recorded MP4 video'
+                  }
+                  onClick={onToggleRecordOsd}
+                />
+                <AircraftSwitch
+                  label="PIC OSD"
+                  subLabel={photoOsdEnabled ? 'ON' : 'OFF'}
+                  ledColor="amber"
+                  active={photoOsdEnabled}
+                  title="Toggle orange quartz date/telemetry burn-in on captured JPEG photos"
+                  onClick={onTogglePhotoOsd}
+                />
+              </div>
+            </fieldset>
+
+            <fieldset className="overhead-group overhead-group--emerg">
+              <legend className="overhead-group__title mono">
+                ENGINE / CUT
+              </legend>
+              <div className="cockpit-switch-bank">
+                <EngineFireSwitch
+                  disabled={!isConnected}
+                  title="Emergency Stop — immediate motor cutoff"
+                  onClick={() => onSendCommand('emergency')}
+                />
+              </div>
+            </fieldset>
+          </div>
+
+          <div className="cockpit-rc-mini mono">
+            <span>L/R {liveAxes.leftRight}</span>
+            <span>F/B {liveAxes.forwardBackward}</span>
+            <span>THR {liveAxes.upDown}</span>
+            <span>YAW {liveAxes.yaw}</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Two-Column Split: Left = Optical Camera Feed, Right = Flight Instruments */}
+      <div className="cockpit-split">
+        <section className="cockpit-card cockpit-card--camera">
         <div className="cockpit-card__header">
           <div>
             <h2>Optical Camera Feed</h2>
@@ -480,9 +643,43 @@ export function CockpitView({
         )}
 
         <div
-          className="camera-viewport camera-viewport--wide"
+          className={`camera-viewport camera-viewport--wide ${crtEnabled ? 'camera-viewport--crt' : ''}`}
           style={{ height: `${videoHeightPx}px` }}
         >
+          {/* SMPTE Broadcast Color Bars when standby / no signal */}
+          {!simStreaming && !hasLiveFrame && (
+            <div className="crt-colorbars" aria-hidden="true">
+              <div className="crt-colorbars__top">
+                <span className="cb-white" />
+                <span className="cb-yellow" />
+                <span className="cb-cyan" />
+                <span className="cb-green" />
+                <span className="cb-magenta" />
+                <span className="cb-red" />
+                <span className="cb-blue" />
+              </div>
+              <div className="crt-colorbars__mid">
+                <span className="cb-blue" />
+                <span className="cb-black" />
+                <span className="cb-magenta" />
+                <span className="cb-black" />
+                <span className="cb-cyan" />
+                <span className="cb-black" />
+                <span className="cb-white" />
+              </div>
+              <div className="crt-colorbars__bot">
+                <span className="cb-navy" />
+                <span className="cb-purewhite" />
+                <span className="cb-indigo" />
+                <span className="cb-black" />
+                <span className="cb-pluge-dark" />
+                <span className="cb-pluge-mid" />
+                <span className="cb-pluge-light" />
+                <span className="cb-black" />
+              </div>
+            </div>
+          )}
+
           <canvas
             ref={canvasRef}
             width={640}
@@ -490,6 +687,22 @@ export function CockpitView({
             className="camera-canvas"
             aria-label="Ryze Tello live camera feed canvas"
           />
+
+          {/* Live 90s quartz-orange date/telemetry OSD preview while recording */}
+          {isRecording && recordOsdEnabled && (
+            <div className="camera-rec-osd mono" aria-label="Recording telemetry overlay">
+              <div>{recTelemetryLine}</div>
+              <div className="camera-rec-osd__date">
+                {formatQuartzDateStamp(osdClock)}
+              </div>
+            </div>
+          )}
+
+          {/* Faded CRT scanline, phosphor grille, and curved glass vignette overlay */}
+          {crtEnabled && (
+            <div className="camera-crt-overlay" aria-hidden="true" />
+          )}
+
           <div className="camera-hud" aria-hidden="true">
             <div className="camera-hud__corners" />
             <div className="camera-hud__reticle" />
@@ -527,62 +740,29 @@ export function CockpitView({
           )}
 
           {!simStreaming && !hasLiveFrame && (
-            <div className="camera-placeholder">
-              <strong>
-                {isStreaming
-                  ? `Waiting for first H.264 keyframe (${tello?.videoPacketsPerSec ?? 0} pkt/s on UDP :${tello?.videoPort ?? 11111})`
-                  : 'Camera feed standby'}
-              </strong>
-              <p>
-                {isStreaming
-                  ? 'Decoding incoming H.264 stream with ffmpeg — video will appear as soon as the first SPS/PPS keyframe arrives.'
-                  : isConnected
-                    ? 'Click Start Stream to enable the camera feed.'
-                    : mode === 'simulation'
-                      ? 'Click Start Sim and Start Stream to preview a live synthetic FPV camera driven by your joystick.'
-                      : 'Connect to the Ryze Tello over Wi-Fi (or switch to Sim) to enable the camera feed and flight controls.'}
-              </p>
+            <div className="camera-placeholder camera-placeholder--crt">
+              <div className="camera-standby-card mono">
+                <strong>
+                  {isStreaming
+                    ? `LOCKING SIGNAL · ${tello?.videoPacketsPerSec ?? 0} PKT/S (UDP :${tello?.videoPort ?? 11111})`
+                    : 'NO SIGNAL · VIDEO STANDBY'}
+                </strong>
+                <p>
+                  {isStreaming
+                    ? 'Awaiting first H.264 SPS/PPS keyframe from Ryze Tello...'
+                    : isConnected
+                      ? 'Press Start Stream to switch optical feed online.'
+                      : mode === 'simulation'
+                        ? 'Press Start Sim + Start Stream for synthetic FPV.'
+                        : 'Connect to Ryze Tello over Wi-Fi (or switch to Sim).'}
+                </p>
+              </div>
             </div>
           )}
         </div>
-
-        <div className="cockpit-command-strip">
-          <div className="cockpit-switch-bank">
-            <AircraftSwitch
-              label="TAKE OFF"
-              subLabel={tello?.inAir ? 'AIR' : 'RDY'}
-              ledColor="green"
-              active={Boolean(isConnected && tello?.inAir)}
-              disabled={!isConnected}
-              title="Send takeoff command"
-              onClick={() => onSendCommand('takeoff')}
-            />
-            <AircraftSwitch
-              label="LAND"
-              subLabel={isConnected && !tello?.inAir ? 'GND' : 'DES'}
-              ledColor="cyan"
-              active={Boolean(isConnected && !tello?.inAir)}
-              disabled={!isConnected}
-              title="Send land command"
-              onClick={() => onSendCommand('land')}
-            />
-            <EngineFireSwitch
-              disabled={!isConnected}
-              title="Emergency Stop — immediate motor cutoff"
-              onClick={() => onSendCommand('emergency')}
-            />
-          </div>
-
-          <div className="cockpit-rc-mini mono">
-            <span>L/R {liveAxes.leftRight}</span>
-            <span>F/B {liveAxes.forwardBackward}</span>
-            <span>THR {liveAxes.upDown}</span>
-            <span>YAW {liveAxes.yaw}</span>
-          </div>
-        </div>
       </section>
 
-      {/* Unified Flight Instruments Panel: all instruments equal size */}
+      {/* Right Section: Flight Instruments Panel */}
       <section className="cockpit-card cockpit-card--instruments">
         <div className="cockpit-card__header">
           <div>
@@ -594,24 +774,6 @@ export function CockpitView({
                   ? `SIMULATION · ${tello?.status.toUpperCase() ?? 'OFFLINE'}`
                   : `TELLO IMU (UDP :8890) · ${tello?.status.toUpperCase() ?? 'OFFLINE'}`}
             </span>
-          </div>
-          <div className="cockpit-switch-bank">
-            <AircraftSwitch
-              label="NIGHT"
-              subLabel={nightMode ? 'ON' : 'DAY'}
-              ledColor="amber"
-              active={nightMode}
-              title="Toggle Night Mode (darker Soviet teal + amber backlit instruments; also mappable to a controller button)"
-              onClick={onToggleNightMode}
-            />
-            <AircraftSwitch
-              label="STICK"
-              subLabel={stickPreview ? 'SIM' : 'IMU'}
-              ledColor="cyan"
-              active={stickPreview}
-              title="Preview the horizon and heading compass directly from your joystick"
-              onClick={() => setStickPreview((prev) => !prev)}
-            />
           </div>
         </div>
 
@@ -635,12 +797,9 @@ export function CockpitView({
             inAir={Boolean(tello?.inAir)}
             nightMode={nightMode}
           />
-          <SpeedModeIndicator
-            slowModeActive={slowModeActive}
-            nightMode={nightMode}
-          />
         </div>
       </section>
+      </div>
     </div>
   )
 }

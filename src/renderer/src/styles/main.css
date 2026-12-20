@@ -3188,3 +3188,368 @@ body,
     grid-template-columns: 1fr;
   }
 }
+
+/* Cockpit Top Switchboard & Left-Video / Right-Instruments Split */
+.cockpit-card--controls {
+  padding: 12px 16px;
+}
+
+.cockpit-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.cockpit-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.cockpit-split .instrument-cluster {
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 12px;
+}
+
+.aircraft-switch--red.aircraft-switch--on .aircraft-switch__led {
+  background: radial-gradient(circle at 50% 40%, #fee2e2 0%, #ef4444 55%, #991b1b 100%);
+  box-shadow:
+    0 0 8px rgba(239, 68, 68, 0.95),
+    0 0 16px rgba(239, 68, 68, 0.55);
+}
+
+.aircraft-switch--red.aircraft-switch--on .aircraft-switch__sub {
+  color: #fca5a5;
+}
+
+@media (max-width: 1080px) {
+  .cockpit-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+ * Aircraft Overhead Panel Grouped Switchboard (Boeing/MD schematic style)
+ * ========================================================================== */
+.overhead-panel {
+  background: linear-gradient(180deg, #2b3133 0%, #1e2325 100%) !important;
+  border-color: #0d1113 !important;
+  padding: 12px 16px !important;
+}
+
+.app-shell--cockpit-night .overhead-panel {
+  background: linear-gradient(180deg, #1b1e1f 0%, #111415 100%) !important;
+  border-color: #080a0b !important;
+}
+
+.overhead-panel__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.overhead-groups {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.overhead-group {
+  margin: 0;
+  padding: 8px 11px 10px;
+  border: 1.5px solid rgba(218, 224, 212, 0.72);
+  border-radius: 5px;
+  background: rgba(10, 13, 14, 0.25);
+  display: flex;
+  align-items: center;
+}
+
+.overhead-group--emerg {
+  border-color: rgba(250, 204, 21, 0.78);
+}
+
+.overhead-group__title {
+  padding: 0 7px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  color: #e4e8dc;
+  text-transform: uppercase;
+}
+
+.overhead-group--emerg .overhead-group__title {
+  color: #fde047;
+}
+
+.app-shell--cockpit-night .overhead-group {
+  border-color: rgba(255, 179, 56, 0.62);
+}
+
+.app-shell--cockpit-night .overhead-group__title {
+  color: #ffca70;
+  text-shadow: 0 0 6px rgba(255, 176, 32, 0.35);
+}
+
+/* ============================================================================
+ * SMPTE Broadcast Color Bars (No Signal / Standby) & Faded CRT Effect Filter
+ * ========================================================================== */
+.crt-colorbars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  opacity: 0.88;
+}
+
+.crt-colorbars__top {
+  flex: 68;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.crt-colorbars__mid {
+  flex: 8;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.crt-colorbars__bot {
+  flex: 24;
+  display: grid;
+  grid-template-columns: 1.25fr 1.25fr 1.25fr 1.25fr 0.4fr 0.4fr 0.4fr 0.8fr;
+}
+
+.cb-white { background: #c0c0c0; }
+.cb-yellow { background: #c0c000; }
+.cb-cyan { background: #00c0c0; }
+.cb-green { background: #00c000; }
+.cb-magenta { background: #c000c0; }
+.cb-red { background: #c00000; }
+.cb-blue { background: #0000c0; }
+.cb-black { background: #101010; }
+.cb-navy { background: #00214c; }
+.cb-purewhite { background: #efefef; }
+.cb-indigo { background: #32006a; }
+.cb-pluge-dark { background: #070707; }
+.cb-pluge-mid { background: #141414; }
+.cb-pluge-light { background: #262626; }
+
+/* Faded CRT filter applied to video canvas & color bars when CRT FX is ON */
+.camera-viewport--crt .camera-canvas,
+.camera-viewport--crt .crt-colorbars {
+  filter: contrast(1.06) saturate(0.76) brightness(0.94) sepia(0.11);
+}
+
+.camera-crt-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.28) 0px,
+      rgba(0, 0, 0, 0.28) 1px,
+      rgba(255, 255, 255, 0.03) 1px,
+      rgba(255, 255, 255, 0.03) 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 0, 0, 0.025) 0px,
+      rgba(0, 255, 0, 0.025) 1px,
+      rgba(0, 120, 255, 0.025) 2px,
+      transparent 3px
+    ),
+    radial-gradient(
+      ellipse at center,
+      rgba(0, 0, 0, 0) 56%,
+      rgba(0, 0, 0, 0.56) 100%
+    );
+  box-shadow:
+    inset 0 0 36px rgba(0, 0, 0, 0.72),
+    inset 0 18px 26px rgba(255, 255, 255, 0.04);
+}
+
+.camera-placeholder--crt {
+  z-index: 4;
+}
+
+.camera-standby-card {
+  background: rgba(8, 12, 14, 0.84);
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  border-radius: 6px;
+  padding: 12px 18px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.camera-standby-card strong {
+  font-size: 0.86rem;
+  letter-spacing: 0.08em;
+  color: #fde047;
+}
+
+.camera-standby-card p {
+  color: #cbd5e1;
+  font-size: 0.76rem;
+}
+
+/* 90s Analog Camera Quartz-Orange Recording Telemetry Stamp */
+.camera-rec-osd {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  z-index: 4;
+  pointer-events: none;
+  color: #ff7b1a;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  line-height: 1.38;
+  text-shadow:
+    1px 1px 0 #381000,
+    2px 2px 3px rgba(0, 0, 0, 0.85),
+    0 0 8px rgba(255, 123, 26, 0.65);
+}
+
+.camera-rec-osd__date {
+  font-size: 0.9rem;
+  letter-spacing: 0.14em;
+}
+
+/* ============================================================================
+ * About Tab — Airframe Data Plaque & Open-Source Library Credits
+ * ========================================================================== */
+.about-plaque {
+  background: var(--av-bay-bg);
+  border: 2px solid #090e10;
+  border-radius: 9px;
+  padding: 16px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.about-plaque__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.about-spec {
+  background: var(--av-bay-inset);
+  border: 1px solid var(--av-bay-border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.about-spec--wide {
+  grid-column: span 2;
+}
+
+.about-spec__label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--av-sub);
+}
+
+.about-spec__value {
+  font-size: 0.86rem;
+  color: var(--av-phosphor);
+  word-break: break-word;
+}
+
+.about-link {
+  color: var(--av-accent);
+  text-decoration: none;
+}
+
+.about-link:hover {
+  text-decoration: underline;
+}
+
+.about-license-box {
+  background: var(--av-bay-inset);
+  border: 1px solid var(--av-bay-border);
+  border-left: 3px solid var(--av-accent);
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.about-license-box__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--av-text);
+}
+
+.about-license-box p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--av-sub);
+}
+
+.about-credits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 12px;
+}
+
+.about-credit-card {
+  background: var(--av-bay-bg);
+  border: 2px solid #090e10;
+  border-radius: 9px;
+  padding: 14px;
+  box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.about-credit-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.about-credit-card__head strong {
+  font-size: 0.9rem;
+  color: var(--av-text);
+}
+
+.about-credit-card__role {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--av-sub);
+  flex: 1;
+}
+
+.about-credit-card__link {
+  font-size: 0.72rem;
+}
+
+@media (max-width: 720px) {
+  .about-spec--wide {
+    grid-column: span 1;
+  }
+}
